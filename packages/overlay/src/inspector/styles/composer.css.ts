@@ -116,6 +116,15 @@ export const COMPOSER_CSS = `
   }
 }
 
+.ve-pin-group {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 0;
+  block-size: 0;
+  pointer-events: none;
+}
+
 /* Comment Pins on Canvas */
 .ve-pin {
   position: absolute;
@@ -170,6 +179,7 @@ export const COMPOSER_CSS = `
   padding-inline: 14px;
   border-radius: 14px;
   font-size: 12px;
+  inline-size: max-content;
   min-inline-size: 240px;
   max-inline-size: 360px;
   white-space: normal;
@@ -178,30 +188,24 @@ export const COMPOSER_CSS = `
   z-index: var(--ve-z-tooltip);
 
   &.ve-pin-tooltip-above {
-    inset-block-end: 28px;
-    inset-block-start: auto;
-
     &::after {
       content: '';
       position: absolute;
-      inset-block-end: -4px;
+      inset-block-end: -5px;
       inset-inline: -8px;
-      block-size: 5px;
+      block-size: 6px;
       background: transparent;
       pointer-events: auto;
     }
   }
 
   &.ve-pin-tooltip-below {
-    inset-block-start: 28px;
-    inset-block-end: auto;
-
     &::after {
       content: '';
       position: absolute;
-      inset-block-start: -4px;
+      inset-block-start: -5px;
       inset-inline: -8px;
-      block-size: 5px;
+      block-size: 6px;
       background: transparent;
       pointer-events: auto;
     }

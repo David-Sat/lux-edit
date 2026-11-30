@@ -694,6 +694,9 @@ describe('Route-aware Pins & Navigation', () => {
       await flushRender();
       const tooltip = mount.querySelector('.ve-pin-tooltip') as HTMLElement;
       expect(tooltip).not.toBeNull();
+      expect(pin.contains(tooltip)).toBe(false);
+      expect(pin.parentElement).toBe(tooltip.parentElement);
+      expect(pin.parentElement?.classList.contains('ve-pin-group')).toBe(true);
 
       tooltip.dispatchEvent(
         new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 210, clientY: 140, pointerId: 1 })
@@ -747,6 +750,10 @@ describe('Route-aware Pins & Navigation', () => {
       pin.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await flushRender();
       expect(mount.querySelector('textarea')).not.toBeNull();
+      const editTooltip = mount.querySelector('.ve-pin-tooltip') as HTMLElement;
+      expect(editTooltip).not.toBeNull();
+      expect(pin.contains(editTooltip)).toBe(false);
+      expect(pin.parentElement).toBe(editTooltip.parentElement);
 
       render(null, mount);
     });
