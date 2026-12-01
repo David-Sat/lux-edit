@@ -23,6 +23,30 @@ import {
   TypographyTab,
 } from './toolbar-tabs.js';
 
+const SAFE_DATA_IMAGE_RE =
+  /^data:image\/(png|jpe?g|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon);base64,[a-z0-9+/=\s]+$/i;
+
+/**
+ * Validates and normalizes an image source URL to safe HTTP(S), blob, or raster data-image URIs.
+ */
+export function sanitizeImageSrc(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (SAFE_DATA_IMAGE_RE.test(trimmed)) {
+    return trimmed;
+  }
+  try {
+    const base = typeof window !== 'undefined' ? window.location.href : 'http://localhost';
+    const parsed = new URL(trimmed, base);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'blob:') {
+      return parsed.href;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 const DEFAULT_PALETTE = [
   '#6366f1',
   '#3b82f6',
@@ -513,8 +537,9 @@ export function FloatingToolbar() {
                       aria-label="Image source URL"
                       value={(el as HTMLImageElement).src || ''}
                       onChange={(e) => {
-                        const val = (e.target as HTMLInputElement).value;
-                        (el as HTMLImageElement).src = val;
+                        const safeSrc = sanitizeImageSrc((e.target as HTMLInputElement).value);
+                        if (safeSrc === null) return;
+                        (el as HTMLImageElement).src = safeSrc;
                         state.syncMutationsForElement(el);
                       }}
                       placeholder="Paste Image URL..."
