@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.21.0](https://github.com/David-Sat/lux-edit/compare/lux-edit-v0.20.0...lux-edit-v0.21.0) (2026-12-01)
+
+
+### Features
+
+* add pin Q&A threads and refine overlay glass UI ([#96](https://github.com/David-Sat/lux-edit/issues/96)) ([76094f5](https://github.com/David-Sat/lux-edit/commit/76094f52376aaf5124948a6d751980eeb6e91bf7))
+* **overlay:** support full markdown rendering in comment threads ([#99](https://github.com/David-Sat/lux-edit/issues/99)) ([dc6513c](https://github.com/David-Sat/lux-edit/commit/dc6513c589b2322ca9b87b243ce254fcaafd1732))
+
+
+### Bug Fixes
+
+* **cli:** run newly installed lux binary for init during lux update ([#98](https://github.com/David-Sat/lux-edit/issues/98)) ([e0c2c1f](https://github.com/David-Sat/lux-edit/commit/e0c2c1fca08b0bf1e11992dcf01a85485a50ec30))
+* **cli:** use asyncRewake for Claude Code Stop hook ([#97](https://github.com/David-Sat/lux-edit/issues/97)) ([08e9e3b](https://github.com/David-Sat/lux-edit/commit/08e9e3b6b7fdfbf6d558557c83afc3a962c4d438))
+* **overlay:** decouple comment tooltip from pin hover and press scaling ([#91](https://github.com/David-Sat/lux-edit/issues/91)) ([6fc1728](https://github.com/David-Sat/lux-edit/commit/6fc17281c0230432e9dc48a4261db22352be7ff8))
+* **security:** harden dependencies, image URL sanitization, and GitHub workflows ([#95](https://github.com/David-Sat/lux-edit/issues/95)) ([3f2f8e9](https://github.com/David-Sat/lux-edit/commit/3f2f8e958ff50918eb521ca1324402cd7db8b957))
+
 ## [0.20.0](https://github.com/David-Sat/lux-edit/compare/lux-edit-v0.19.1...lux-edit-v0.20.0) (2026-11-25)
 
 
