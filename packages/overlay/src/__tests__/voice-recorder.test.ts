@@ -44,7 +44,9 @@ describe('VoiceRecorder', () => {
   beforeEach(() => {
     mockRecognition = new MockSpeechRecognition();
     (globalThis as any).window = {
-      SpeechRecognition: vi.fn(() => mockRecognition),
+      SpeechRecognition: vi.fn(function () {
+        return mockRecognition;
+      }),
       location: { href: 'http://localhost:3000/app', pathname: '/app' },
     };
     (globalThis as any).document = {
