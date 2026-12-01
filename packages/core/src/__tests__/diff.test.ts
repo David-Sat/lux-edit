@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { computeTextDiff, computeStyleDiff, computeClassDiff, formatBatchSummary } from '../diff.js';
 import { fnv1aHash, computeTargetHash, computeBatchRevisionHash } from '../hash.js';
-import { VisualEditBatch } from '../types.js';
+import { hasAgentReply, isAnnotationAwaitingAgent } from '../threads.js';
+import { CommentAnnotation, VisualEditBatch } from '../types.js';
 
 describe('Diff Utilities', () => {
   it('computes text diffs properly', () => {
@@ -426,6 +427,57 @@ describe('Diff Utilities', () => {
     expect(summary).toContain('Approved Component Variants');
     expect(summary).toContain('Selected **Glassmorphic Pill** (`var_2`)');
     expect(summary).toContain('Love the blur effect');
+  });
+
+  it('tracks pin Q&A thread helpers, includes thread history in summary, and hashes follow-ups', () => {
+    const unanswered: CommentAnnotation = {
+      id: 'ann_q1',
+      timestamp: 1000,
+      type: 'element',
+      targetSelector: '#hero-btn',
+      comment: 'Why is this rounded-full?',
+    };
+    expect(hasAgentReply(unanswered)).toBe(false);
+    expect(isAnnotationAwaitingAgent(unanswered)).toBe(true);
+
+    const answered: CommentAnnotation = {
+      ...unanswered,
+      thread: [
+        { id: 'm1', author: 'agent', agentId: 'claude', message: 'Matches pill design tokens.', timestamp: 2000 },
+      ],
+    };
+    expect(hasAgentReply(answered)).toBe(true);
+    expect(isAnnotationAwaitingAgent(answered)).toBe(false);
+
+    const followedUp: CommentAnnotation = {
+      ...answered,
+      thread: [
+        ...answered.thread!,
+        { id: 'm2', author: 'user', message: 'Can we try 12px radius instead?', timestamp: 3000 },
+      ],
+    };
+    expect(hasAgentReply(followedUp)).toBe(true);
+    expect(isAnnotationAwaitingAgent(followedUp)).toBe(true);
+
+    const batchAnswered: VisualEditBatch = {
+      id: 'b_qa',
+      timestamp: 2500,
+      route: '/',
+      status: 'submitted',
+      mutations: [],
+      annotations: [answered],
+    };
+    const batchFollowedUp: VisualEditBatch = {
+      ...batchAnswered,
+      annotations: [followedUp],
+    };
+    expect(computeBatchRevisionHash(batchAnswered)).not.toBe(computeBatchRevisionHash(batchFollowedUp));
+
+    const summary = formatBatchSummary(batchFollowedUp);
+    expect(summary).toContain('*(id: `ann_q1`)*');
+    expect(summary).toContain('**Thread history**:');
+    expect(summary).toContain('**claude**: "Matches pill design tokens."');
+    expect(summary).toContain('**User (follow-up)**: "Can we try 12px radius instead?"');
   });
 });
 

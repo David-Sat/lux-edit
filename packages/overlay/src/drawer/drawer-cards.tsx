@@ -4,6 +4,7 @@ import {
   ElementVariantSet,
   MutationRecord,
   VariantDecision,
+  hasAgentReply,
 } from '@visual-edit/core';
 import { normalizeRoute } from '../inspector/route-utils.js';
 
@@ -56,6 +57,17 @@ function IconClose() {
     <CardActionSvg>
       <line x1="18" y1="6" x2="6" y2="18" />
       <line x1="6" y1="6" x2="18" y2="18" />
+    </CardActionSvg>
+  );
+}
+
+function IconThreadExpand() {
+  return (
+    <CardActionSvg>
+      <polyline points="15 3 21 3 21 9" />
+      <polyline points="9 21 3 21 3 15" />
+      <line x1="21" y1="3" x2="14" y2="10" />
+      <line x1="3" y1="21" x2="10" y2="14" />
     </CardActionSvg>
   );
 }
@@ -161,6 +173,7 @@ export function AnnotationCard({
   onSaveEdit,
   onCancelEdit,
   onDelete,
+  onOpenThread,
 }: {
   annotation: CommentAnnotation;
   index: number;
@@ -172,9 +185,12 @@ export function AnnotationCard({
   onSaveEdit: () => void;
   onCancelEdit: () => void;
   onDelete: () => void;
+  onOpenThread?: () => void;
 }) {
   const isVoice = ann.type === 'voice';
   const isScreenshot = ann.type === 'screenshot' || Boolean(ann.screenshot);
+  const isThreadFollowUp = hasAgentReply(ann);
+  const latestThreadMsg = ann.thread && ann.thread.length > 0 ? ann.thread[ann.thread.length - 1] : null;
   const cardVariantClass = isVoice ? 've-card--voice' : isScreenshot ? 've-card--screenshot' : '';
 
   return (
@@ -204,26 +220,39 @@ export function AnnotationCard({
             `Pin #${idx + 1} ${ann.targetSelector ? `• ${ann.targetSelector}` : ''}`
           )}
           {!isVoice && !isScreenshot && ann.selectedText ? ' • [Text Selection]' : ''}
+          {isThreadFollowUp && <span class="ve-thread-queued-chip">Follow-up</span>}
           {ann.pathname && <RouteBadge pathname={ann.pathname} currentPath={currentPath} prefix="Created on" />}
         </span>
         <div class="ve-card-actions">
-          {!isEditing && (
+          {isThreadFollowUp && onOpenThread ? (
             <button
               type="button"
               class="ve-card-icon-btn"
-              onClick={onStartEdit}
-              aria-label={`Edit comment ${idx + 1}`}
-              title="Edit comment"
+              onClick={onOpenThread}
+              aria-label={`Open Q&A thread for Pin ${idx + 1}`}
+              title="Open thread"
             >
-              <IconPencil />
+              <IconThreadExpand />
             </button>
+          ) : (
+            !isEditing && (
+              <button
+                type="button"
+                class="ve-card-icon-btn"
+                onClick={onStartEdit}
+                aria-label={`Edit comment ${idx + 1}`}
+                title="Edit comment"
+              >
+                <IconPencil />
+              </button>
+            )
           )}
           <button
             type="button"
             class="ve-card-icon-btn"
             onClick={onDelete}
-            aria-label={`Delete comment ${idx + 1}`}
-            title="Delete comment"
+            aria-label={isThreadFollowUp ? `Resolve thread ${idx + 1}` : `Delete comment ${idx + 1}`}
+            title={isThreadFollowUp ? 'Resolve Q&A thread' : 'Delete comment'}
           >
             <IconTrash />
           </button>
@@ -284,6 +313,10 @@ export function AnnotationCard({
                 <div class="ve-card-comment-text">{sec.transcript || '(Pinned without speech)'}</div>
               </div>
             ))
+          ) : isThreadFollowUp && latestThreadMsg ? (
+            <p class="ve-card-comment-text" onClick={onOpenThread} title="Click to open thread">
+              {latestThreadMsg.message}
+            </p>
           ) : (
             <p class="ve-card-comment-text" onClick={onStartEdit} title="Click to edit">
               {ann.comment}

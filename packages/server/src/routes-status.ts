@@ -1,5 +1,5 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
-import { ReviewMode, SessionStatus } from '@visual-edit/core';
+import { ReviewMode, SessionStatus, hasAgentReply } from '@visual-edit/core';
 import { ApiRouteContext, readJsonBody, sendJson } from './routes-context.js';
 
 interface StatusRequestBody {
@@ -92,8 +92,11 @@ export async function handleStatusRoute(
       const hasActiveVariants = activeVariants.some(
         (vs) => vs.status === 'pending' || vs.status === 'decided'
       );
+      const hasAnsweredThreads = Boolean(
+        pendingSession?.annotations?.some((a) => hasAgentReply(a))
+      );
 
-      if (hasUnresolvedItems && !hasModifications && !hasActiveVariants) {
+      if (hasUnresolvedItems && !hasModifications && !hasActiveVariants && !hasAnsweredThreads) {
         sendJson(
           res,
           {

@@ -219,10 +219,11 @@ export function formatBatchSummary(batch: VisualEditBatch): string {
 
       const snippet = a.htmlSnippet || a.sourceLocation?.htmlSnippet;
       const annPageTag = formatPageTag(a.pathname);
+      const idTag = a.id ? ` *(id: \`${a.id}\`)*` : '';
 
       if (a.type === 'voice') {
         if (a.voiceSections && a.voiceSections.length > 0) {
-          lines.push(`- **Sectioned Voice Walkthrough (${a.voiceSections.length} section${a.voiceSections.length > 1 ? 's' : ''})**${annPageTag}:`);
+          lines.push(`- **Sectioned Voice Walkthrough (${a.voiceSections.length} section${a.voiceSections.length > 1 ? 's' : ''})**${annPageTag}${idTag}:`);
           for (const sec of a.voiceSections) {
             const secTargets = sec.targets.length > 0
               ? sec.targets.map((t) => `\`${t.sourceLocation?.fileName ? `${t.sourceLocation.fileName}:${t.sourceLocation.lineNumber || 1}` : t.targetSelector}\``).join(' & ')
@@ -231,7 +232,7 @@ export function formatBatchSummary(batch: VisualEditBatch): string {
           }
         } else {
           const targetCount = a.targets ? a.targets.length : 0;
-          lines.push(`- **Voice Walkthrough${targetCount > 0 ? ` on ${targetCount} target${targetCount > 1 ? 's' : ''}` : ''}**${annPageTag}: "${a.comment}"`);
+          lines.push(`- **Voice Walkthrough${targetCount > 0 ? ` on ${targetCount} target${targetCount > 1 ? 's' : ''}` : ''}**${annPageTag}${idTag}: "${a.comment}"`);
           if (a.targets && a.targets.length > 0) {
             lines.push(`  **Referenced Targets:**`);
             a.targets.forEach((t, i) => {
@@ -266,7 +267,7 @@ export function formatBatchSummary(batch: VisualEditBatch): string {
           return t.targetSelector ? `\`${t.targetSelector}\`` : '`Element`';
         });
 
-        lines.push(`- **Comment on ${a.targets.length} elements** (${targetLabels.join(' & ')})${annPageTag}: "${a.comment}"`);
+        lines.push(`- **Comment on ${a.targets.length} elements** (${targetLabels.join(' & ')})${annPageTag}${idTag}: "${a.comment}"`);
         a.targets.forEach((t, i) => {
           const tLoc = t.sourceLocation?.fileName
             ? `\`${t.sourceLocation.fileName}:${t.sourceLocation.lineNumber || 1}\``
@@ -281,16 +282,23 @@ export function formatBatchSummary(batch: VisualEditBatch): string {
           }
         });
       } else if (a.selectedText) {
-        lines.push(`- **Comment on text selection** on ${loc}${annPageTag}: "${a.comment}"`);
+        lines.push(`- **Comment on text selection** on ${loc}${annPageTag}${idTag}: "${a.comment}"`);
         lines.push(`  - Selected text: \`"${a.selectedText}"\``);
       } else if (a.type === 'screenshot' || a.screenshot) {
-        lines.push(`- **Visual Screenshot Attached** on ${loc}${annPageTag}: "${a.comment}"`);
+        lines.push(`- **Visual Screenshot Attached** on ${loc}${annPageTag}${idTag}: "${a.comment}"`);
       } else {
-        lines.push(`- **Comment** on ${loc}${annPageTag}: "${a.comment}"`);
+        lines.push(`- **Comment** on ${loc}${annPageTag}${idTag}: "${a.comment}"`);
       }
       if (!a.targets || a.targets.length <= 1) {
         if (snippet) {
           lines.push(`  - Element: \`${snippet}\``);
+        }
+      }
+      if (a.thread && a.thread.length > 0) {
+        lines.push(`  - **Thread history**:`);
+        for (const msg of a.thread) {
+          const speaker = msg.author === 'agent' ? (msg.agentId || 'Agent') : 'User (follow-up)';
+          lines.push(`    - **${speaker}**: "${msg.message}"`);
         }
       }
     }

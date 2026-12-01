@@ -34,13 +34,12 @@ export function SelectionBox() {
 
     const dim = `${Math.round(pos.rect.width)} × ${Math.round(pos.rect.height)}`;
     const isCommentMode = state.activeTool === 'comment';
-    const isScreenshotMode = state.activeTool === 'screenshot';
     const badgeInside = pos.viewportRect.top < 28 || (!pos.fixed && pos.rect.top < 28);
 
     return (
       <div
         key={`${keyPrefix}_${pos.fixed ? 'fixed' : 'doc'}`}
-        class={`ve-highlight-box ${isActive ? 've-active' : ''} ${isCommentMode ? 've-comment-mode' : ''} ${isScreenshotMode ? 've-screenshot-mode' : ''}`}
+        class={`ve-highlight-box ${isActive ? 've-active' : ''} ${isCommentMode ? 've-comment-mode' : ''}`}
         style={{
           position: pos.fixed ? 'fixed' : undefined,
           top: `${pos.rect.top}px`,
@@ -50,7 +49,7 @@ export function SelectionBox() {
         }}
       >
         <div class={`ve-badge ${badgeInside ? 've-badge--inside' : ''}`}>
-          {isScreenshotMode ? <span>[Snap Screenshot] {label}</span> : <span>{label}</span>}
+          <span>{label}</span>
           <span class="ve-badge-dim">{dim}</span>
         </div>
       </div>

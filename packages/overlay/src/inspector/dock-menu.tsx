@@ -10,7 +10,7 @@ import { UpdateBadgeIcon, UpdateNoticePopover, useUpdateNoticePopover } from './
 
 type DockSurfaceAnim = 'idle' | 'morph' | 'settle';
 type OrbSurfaceAnim = 'idle' | 'morph' | 'settle';
-type DockFocusKey = 'edit' | 'comment' | 'screenshot' | 'drawer';
+type DockFocusKey = 'edit' | 'comment' | 'threads' | 'drawer';
 
 function DockDragHandle({
   onStartDrag,
@@ -200,8 +200,8 @@ export function DockMenu() {
       ? 'edit'
       : state.activeTool === 'comment'
         ? 'comment'
-        : state.activeTool === 'screenshot'
-          ? 'screenshot'
+        : state.isThreadPanelOpen
+          ? 'threads'
           : state.isDrawerOpen
             ? 'drawer'
             : null;
@@ -261,7 +261,7 @@ export function DockMenu() {
   }, [isDragging, hasUpdateNotice, isLauncherView, state.isDrawerOpen, closeUpdatePopover]);
 
   const hasActiveOption =
-    state.activeTool !== 'none' || state.isDrawerOpen || state.reviewMode === 'live';
+    state.activeTool !== 'none' || state.isDrawerOpen || state.isThreadPanelOpen || state.reviewMode === 'live';
 
   useEffect(() => {
     const unsubState = state.subscribe(() => setTick((t) => t + 1));
@@ -360,7 +360,7 @@ export function DockMenu() {
         setIsFocusGliding(false);
       }, 260);
     }
-  }, [isLauncherView, state.activeTool, state.isDrawerOpen, isLive, focusKey]);
+  }, [isLauncherView, state.activeTool, state.isDrawerOpen, state.isThreadPanelOpen, isLive, focusKey]);
 
   const handleDockAnimationEnd = (e: AnimationEvent) => {
     if (e.target === e.currentTarget) {
@@ -374,11 +374,17 @@ export function DockMenu() {
     }
   };
 
+  const pendingAnnotationsCount = state.getPendingAnnotations().length;
+  const activeThreads = state.getActiveThreads();
+  const threadCount = activeThreads.length;
+  const unreadThreadCount = state.getUnreadThreadCount();
+
   const totalCount =
     state.mutations.length +
-    state.annotations.length +
+    pendingAnnotationsCount +
     state.voiceReviews.length +
     state.variantDecisions.length;
+  const hasLauncherRightBadge = totalCount > 0 || unreadThreadCount > 0;
   const formatSuffix = (binding: string) => (binding ? ` (${formatHotkeyLabel(binding)})` : '');
   const voiceShortcutKey = formatAriaKeyShortcuts(state.hotkeys.voice);
   const dragStyle =
@@ -487,6 +493,7 @@ export function DockMenu() {
   if (isLauncherView) {
     const launcherAriaLabel = [
       totalCount > 0 ? `Open LUX Tools (${totalCount} pending items)` : 'Open LUX Tools',
+      unreadThreadCount > 0 ? `${unreadThreadCount} unread Q&A replies` : '',
       hasUpdateNotice && updateInfo ? `Update v${updateInfo.latestVersion} available` : '',
     ]
       .filter(Boolean)
@@ -527,9 +534,13 @@ export function DockMenu() {
             <polyline points="2 17 12 22 22 17" />
             <polyline points="2 12 12 17 22 12" />
           </svg>
-          {totalCount > 0 && <span class="ve-launcher-badge" aria-hidden="true">{totalCount}</span>}
+          {totalCount > 0 ? (
+            <span class="ve-launcher-badge" aria-hidden="true">{totalCount}</span>
+          ) : unreadThreadCount > 0 ? (
+            <span class="ve-launcher-thread-badge" aria-hidden="true">{unreadThreadCount}</span>
+          ) : null}
           {hasUpdateNotice && (
-            <span class={`ve-update-badge ${totalCount > 0 ? 've-update-badge--offset' : ''}`} aria-hidden="true">
+            <span class={`ve-update-badge ${hasLauncherRightBadge ? 've-update-badge--offset' : ''}`} aria-hidden="true">
               <UpdateBadgeIcon />
             </span>
           )}
@@ -654,23 +665,33 @@ export function DockMenu() {
           <line x1="12" y1="19" x2="12" y2="22" />
         </svg>
       </button>
-      <button
-        ref={(el) => {
-          itemRefs.current.screenshot = el;
-        }}
-        type="button"
-        class={`ve-dock-item ${state.activeTool === 'screenshot' ? 've-active' : ''} ${focusKey === 'screenshot' ? 've-focus-target' : ''}`}
-        onClick={() => state.setTool(state.activeTool === 'screenshot' ? 'none' : 'screenshot')}
-        aria-label={`Capture Visual Screenshot${formatSuffix(state.hotkeys.screenshot)}`}
-        aria-pressed={state.activeTool === 'screenshot'}
-        aria-keyshortcuts={formatAriaKeyShortcuts(state.hotkeys.screenshot)}
-        title={`Capture Visual Screenshot${formatSuffix(state.hotkeys.screenshot)}`}
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-          <circle cx="12" cy="13" r="4" />
-        </svg>
-      </button>
+      {threadCount > 0 && (
+        <button
+          ref={(el) => {
+            itemRefs.current.threads = el;
+          }}
+          type="button"
+          class={`ve-dock-item ve-dock-item--relative ${state.isThreadPanelOpen ? 've-active' : ''} ${focusKey === 'threads' ? 've-focus-target' : ''}`}
+          onClick={() => {
+            closeUpdatePopover();
+            state.toggleThreadPanel();
+          }}
+          aria-label={`Q&A Threads (${threadCount}${unreadThreadCount > 0 ? `, ${unreadThreadCount} unread` : ''})`}
+          aria-pressed={state.isThreadPanelOpen}
+          title={`Q&A Threads (${threadCount})`}
+        >
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z" />
+            <path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1" />
+          </svg>
+          <span
+            class={`ve-dock-thread-badge ${unreadThreadCount > 0 ? 'is-unread' : ''}`}
+            aria-hidden="true"
+          >
+            {unreadThreadCount > 0 ? unreadThreadCount : threadCount}
+          </span>
+        </button>
+      )}
       <button
         ref={(el) => {
           itemRefs.current.drawer = el;

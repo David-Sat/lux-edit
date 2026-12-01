@@ -782,5 +782,71 @@ describe('MCP Server Tools & Prompts', () => {
       fs.rmSync(fallbackDir, { recursive: true, force: true });
     }
   });
+
+  it('replies to a comment pin via lux_reply_to_comment and returns error for missing annotationId', async () => {
+    const qaDir = path.resolve(process.cwd(), '.test-mcp-qa-reply');
+    if (fs.existsSync(qaDir)) {
+      fs.rmSync(qaDir, { recursive: true, force: true });
+    }
+    fs.mkdirSync(qaDir, { recursive: true });
+    fs.writeFileSync(path.join(qaDir, 'index.html'), '<html><body><h1>Q&A</h1></body></html>');
+
+    const qaServer = new VisualEditServer({
+      target: qaDir,
+      port: 0,
+      host: '127.0.0.1',
+      rootDir: qaDir,
+    });
+    const serverUrl = await qaServer.listen();
+
+    try {
+      const store = EventStore.getInstance(qaDir);
+      store.saveBatch({
+        id: 'sess_mcp_qa',
+        timestamp: Date.now(),
+        route: '/',
+        status: 'submitted',
+        mutations: [],
+        annotations: [
+          {
+            id: 'ann_mcp_q1',
+            timestamp: Date.now(),
+            type: 'element',
+            targetSelector: 'h1',
+            comment: 'Why does H1 use 32px here?',
+          },
+        ],
+      });
+
+      const okRes = await client.callTool({
+        name: 'lux_reply_to_comment',
+        arguments: {
+          annotationId: 'ann_mcp_q1',
+          message: 'It matches the mobile display scale token.',
+          agentId: 'test-agent',
+          workspaceDir: qaDir,
+          serverUrl,
+        },
+      });
+      expect(okRes.isError).toBeFalsy();
+      expect((okRes.content as any)[0].text).toContain('Attached reply to comment pin "ann_mcp_q1"');
+      expect(store.getCommentThreads()).toHaveLength(1);
+      expect(store.getCommentThreads()[0].thread?.[0].message).toBe('It matches the mobile display scale token.');
+
+      const missingRes = await client.callTool({
+        name: 'lux_reply_to_comment',
+        arguments: {
+          annotationId: 'ann_does_not_exist',
+          message: 'Should fail',
+          workspaceDir: qaDir,
+          serverUrl,
+        },
+      });
+      expect(missingRes.isError).toBe(true);
+    } finally {
+      await qaServer.close();
+      fs.rmSync(qaDir, { recursive: true, force: true });
+    }
+  });
 });
 

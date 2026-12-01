@@ -335,4 +335,84 @@ describe('EventStore: Cursors, Live/Batch Mode, Variants, Hooks, and Stale Guard
       expect(target.label).toBeTruthy();
     }
   });
+
+  it('persists pin Q&A replies across session resolution, ignores idle Q&A in pending work, and wakes on follow-up', () => {
+    store.setReviewMode('live');
+    store.saveBatch({
+      id: 'b_qa_mix',
+      timestamp: Date.now(),
+      route: '/',
+      status: 'submitted',
+      reviewMode: 'live',
+      mutations: [{ id: 'm_edit', type: 'TEXT_EDIT', targetSelector: 'h1', before: 'Hi', after: 'Hello' }],
+      annotations: [{ id: 'ann_q_only', timestamp: Date.now(), type: 'element', targetSelector: '#card', comment: 'Why 2px border?' }],
+    });
+
+    // Replying to question while code mutation is still pending leaves session pending
+    const r1 = store.replyToComment({
+      annotationId: 'ann_q_only',
+      message: 'Added 2px for contrast on light backdrops.',
+      agentId: 'agent-1',
+    });
+    expect(r1.ok).toBe(true);
+    expect(r1.sessionRemainingPending).toBe(true);
+    expect(store.getCommentThreads()).toHaveLength(1);
+    expect(store.getCommentThreads()[0].thread).toHaveLength(1);
+
+    // Pure Q&A session becomes implemented on reply and drops out of getPendingReview, while thread stays persisted
+    store.saveBatch({
+      id: 'b_qa_pure',
+      timestamp: Date.now() + 10,
+      route: '/',
+      status: 'submitted',
+      reviewMode: 'live',
+      mutations: [],
+      annotations: [{ id: 'ann_pure', timestamp: Date.now() + 10, type: 'element', targetSelector: '#cta', comment: 'What font is this?' }],
+    });
+
+    const r2 = store.replyToComment({
+      annotationId: 'ann_pure',
+      message: 'Inter 600 weight.',
+    });
+    expect(r2.ok).toBe(true);
+    expect(r2.sessionRemainingPending).toBe(false);
+    expect(store.getSession('b_qa_pure')?.status).toBe('implemented');
+    expect(store.getPendingReview()?.id).toBe('b_qa_mix');
+    expect(fs.existsSync(path.join(testDir, '.visual-edit', 'comment-threads.json'))).toBe(true);
+
+    // Resolve the remaining mixed edit session -> pending becomes null while Q&A threads still exist
+    store.updateStatus('b_qa_mix', 'implemented', undefined, { modifiedSelectors: ['h1'] });
+    expect(store.getPendingReview()).toBeNull();
+    expect(store.getCommentThreads()).toHaveLength(2);
+
+    // Follow-up re-wakes pending review cleanly
+    store.saveBatch({
+      id: 'b_qa_followup',
+      timestamp: Date.now() + 20,
+      route: '/',
+      status: 'submitted',
+      reviewMode: 'live',
+      mutations: [],
+      annotations: [
+        {
+          id: 'ann_pure',
+          timestamp: Date.now() + 10,
+          type: 'element',
+          targetSelector: '#cta',
+          comment: 'What font is this?',
+          thread: [
+            r2.reply!,
+            { id: 'msg_u1', author: 'user', message: 'Can we bump it to 700?', timestamp: Date.now() + 20 },
+          ],
+        },
+      ],
+    });
+    const reWoken = store.getPendingReview();
+    expect(reWoken?.id).toBe('b_qa_followup');
+
+    // Resolving a thread removes it from disk and pending session
+    expect(store.resolveCommentThread('ann_pure')).toBe(true);
+    expect(store.getCommentThreads().map((t) => t.id)).toEqual(['ann_q_only']);
+    expect(store.getPendingReview()).toBeNull();
+  });
 });

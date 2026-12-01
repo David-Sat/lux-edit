@@ -160,6 +160,33 @@ export const COMPOSER_CSS = `
   pointer-events: none;
 }
 
+.ve-pin-reply-badge {
+  position: absolute;
+  inset-block-start: -3px;
+  inset-inline-end: -3px;
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 50%;
+  background: rgba(241, 245, 249, 0.72);
+  border: 1.5px solid rgba(15, 23, 42, 0.65);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ve-pin-reply-badge.is-unread {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.8);
+  box-shadow:
+    0 0 8px rgba(255, 255, 255, 0.85),
+    0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.ve-pin-reply-badge.is-offset {
+  inset-inline-end: auto;
+  inset-inline-start: -3px;
+}
+
 .ve-pin-target-highlight {
   position: absolute;
   pointer-events: none;
@@ -371,11 +398,12 @@ export const COMPOSER_CSS = `
 }
 
 .ve-pin-tooltip-edit-btn,
+.ve-pin-tooltip-expand-btn,
 .ve-pin-tooltip-resolve-btn {
-  inline-size: 22px;
-  block-size: 22px;
+  inline-size: 24px;
+  block-size: 24px;
   padding: 0;
-  border-radius: 6px;
+  border-radius: 9999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -449,5 +477,62 @@ export const COMPOSER_CSS = `
   line-height: 1.45;
   word-break: break-word;
   white-space: pre-wrap;
+}
+
+.ve-pin-tooltip--thread {
+  inline-size: 332px;
+  min-inline-size: 280px;
+  max-inline-size: min(360px, calc(100vw - 24px));
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.ve-pin-tooltip--thread .ve-pin-tooltip-header {
+  margin-bottom: 0;
+}
+
+.ve-pin-tooltip--thread .ve-thread-messages--compact {
+  max-block-size: none;
+  overflow: visible;
+  padding-inline-end: 0;
+  gap: 7px;
+}
+
+.ve-pin-thread-more-btn {
+  align-self: center;
+  position: relative;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: none;
+  background: rgba(12, 18, 32, 0.62);
+  color: rgba(248, 250, 252, 0.92);
+  font-size: 11px;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  overflow: visible;
+  transition: transform 0.15s ease;
+}
+
+.ve-pin-thread-more-btn:hover {
+  transform: translateY(-0.5px);
+}
+
+.ve-pin-thread-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 `;

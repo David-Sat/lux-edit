@@ -17,6 +17,7 @@ const PRESET_GROUPS: PresetGroup[] = [
   'Dock & Voice',
   'Toolbar & Selection',
   'Comments & Pins',
+  'Q&A Threads',
   'Variants & Verification',
   'Review Drawer',
 ];

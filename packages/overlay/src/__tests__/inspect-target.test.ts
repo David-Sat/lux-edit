@@ -107,7 +107,7 @@ describe('inspect-target & deactivated element inspection', () => {
     const sr = await mountOverlay();
     expect(document.querySelector(`style[${INSPECT_DISABLED_STYLE_ATTR}]`)).toBeNull();
 
-    for (const tool of ['comment', 'edit', 'voice', 'screenshot'] as const) {
+    for (const tool of ['comment', 'edit', 'voice'] as const) {
       await act(() => {
         state.setTool(tool);
       });

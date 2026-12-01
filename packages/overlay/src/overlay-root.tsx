@@ -21,6 +21,7 @@ import { CommentPins } from './inspector/comment-pins.js';
 import { VoicePins } from './inspector/voice-pins.js';
 import { DockMenu } from './inspector/dock-menu.js';
 import { EditReviewDrawer } from './drawer/edit-review-drawer.js';
+import { ThreadPanel } from './drawer/thread-panel.js';
 import { VariantSwitcher } from './inspector/variant-switcher.js';
 import { VerificationHalo } from './inspector/verification-halo.js';
 import {
@@ -164,8 +165,6 @@ export function OverlayRoot({ shadowRoot }: { shadowRoot: ShadowRoot }) {
       } else if (state.activeTool === 'voice') {
         const isMulti = Boolean(e.shiftKey || e.metaKey || e.ctrlKey);
         state.recordVoicePin(target, isMulti);
-      } else if (state.activeTool === 'screenshot') {
-        state.snapElementToComposer(target);
       }
     };
 
@@ -282,6 +281,10 @@ export function OverlayRoot({ shadowRoot }: { shadowRoot: ShadowRoot }) {
           state.setDrawerOpen(false);
           return;
         }
+        if (state.isThreadPanelOpen) {
+          state.closeThreadPanel();
+          return;
+        }
         if (state.activeElement) {
           state.setActiveElement(null);
           return;
@@ -317,9 +320,6 @@ export function OverlayRoot({ shadowRoot }: { shadowRoot: ShadowRoot }) {
         } else if (action === 'voice') {
           state.setDockMenuOpen(true);
           state.setTool(state.activeTool === 'voice' ? 'none' : 'voice');
-        } else if (action === 'screenshot') {
-          state.setDockMenuOpen(true);
-          state.setTool(state.activeTool === 'screenshot' ? 'none' : 'screenshot');
         } else if (action === 'drawer') {
           const nextOpen = !state.isDrawerOpen;
           if (nextOpen) {
@@ -333,7 +333,6 @@ export function OverlayRoot({ shadowRoot }: { shadowRoot: ShadowRoot }) {
         'edit',
         'comment',
         'voice',
-        'screenshot',
         'drawer',
       ];
       for (const action of actionOrder) {
@@ -389,6 +388,8 @@ export function OverlayRoot({ shadowRoot }: { shadowRoot: ShadowRoot }) {
           state.setCommentTarget(null);
         } else if (state.isDrawerOpen) {
           state.setDrawerOpen(false);
+        } else if (state.isThreadPanelOpen) {
+          state.closeThreadPanel();
         } else if (state.activeElement) {
           state.setActiveElement(null);
         }
@@ -433,7 +434,7 @@ export function OverlayRoot({ shadowRoot }: { shadowRoot: ShadowRoot }) {
   const toneClass = tuning.surfaceTone === 'dark' ? 've-glass-obsidian' : 've-glass-clear';
   const panelRefractClass = isSvgRefract && tuning.refractPanels ? 've-glass-refract-panels' : '';
   const hasActiveDockOption =
-    state.activeTool !== 'none' || state.isDrawerOpen || state.reviewMode === 'live';
+    state.activeTool !== 'none' || state.isDrawerOpen || state.isThreadPanelOpen || state.reviewMode === 'live';
 
   const isLauncherVisible = !state.isDockMenuOpen && state.activeTool === 'none';
   const isDockVisible = !isLauncherVisible;
@@ -442,6 +443,7 @@ export function OverlayRoot({ shadowRoot }: { shadowRoot: ShadowRoot }) {
     (state.activeTool === 'voice' && state.activeVoicePins.length > 0) ||
     state.voiceReviews.length > 0;
   const isDrawerVisible = state.isDrawerOpen;
+  const isThreadPanelVisible = state.isThreadPanelOpen;
   const isToolbarVisible = state.activeTool === 'edit' && Boolean(state.activeElement);
   const isComposerVisible = Boolean(state.commentTargetElement);
   const hasVariantSwitcher = state.variantSets.some(
@@ -456,6 +458,7 @@ export function OverlayRoot({ shadowRoot }: { shadowRoot: ShadowRoot }) {
       pins: hasPins,
       voicePins: hasVoicePins,
       drawer: isDrawerVisible,
+      threadPanel: isThreadPanelVisible,
       toolbar: isToolbarVisible,
       composer: isComposerVisible,
       switcher: hasVariantSwitcher,
@@ -467,6 +470,7 @@ export function OverlayRoot({ shadowRoot }: { shadowRoot: ShadowRoot }) {
       hasPins,
       hasVoicePins,
       isDrawerVisible,
+      isThreadPanelVisible,
       isToolbarVisible,
       isComposerVisible,
       hasVariantSwitcher,
@@ -504,6 +508,7 @@ export function OverlayRoot({ shadowRoot }: { shadowRoot: ShadowRoot }) {
       <VerificationHalo />
       <DockMenu />
       <EditReviewDrawer />
+      <ThreadPanel />
     </div>
   );
 }

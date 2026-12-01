@@ -187,8 +187,8 @@ export const TOOLBAR_CSS = `
 }
 
 .ve-close-btn {
-  inline-size: 24px;
-  block-size: 24px;
+  inline-size: 26px;
+  block-size: 26px;
   padding: 0;
   flex: none;
   display: flex;
@@ -197,7 +197,7 @@ export const TOOLBAR_CSS = `
   background: rgba(0, 0, 0, 0.35);
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: var(--ve-text-secondary);
-  border-radius: 6px;
+  border-radius: 9999px;
   cursor: pointer;
   box-sizing: border-box;
   transition: all var(--ve-transition-fast);
@@ -401,18 +401,32 @@ export const TOOLBAR_CSS = `
 }
 
 .ve-action-ribbon {
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
-  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding-top: 10px;
   display: flex;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 8px;
   align-items: center;
 }
 
-.ve-icon-btn {
-  padding: 6px;
-  display: flex;
+.ve-mini-btn.ve-icon-btn {
+  flex: 0 0 auto;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 0;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.35);
+    transform: translateY(-0.5px);
+  }
 }
 
 .ve-icon-btn--accent {

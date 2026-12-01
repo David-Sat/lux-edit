@@ -13,6 +13,7 @@ export type PresetGroup =
   | 'Dock & Voice'
   | 'Toolbar & Selection'
   | 'Comments & Pins'
+  | 'Q&A Threads'
   | 'Variants & Verification'
   | 'Review Drawer';
 
@@ -512,19 +513,6 @@ export const WORKBENCH_PRESETS: WorkbenchPreset[] = [
       state.notify();
     },
   },
-  {
-    id: 'selection-hover-screenshot',
-    group: 'Toolbar & Selection',
-    title: 'Selection Box (Screenshot Snap Hover)',
-    description: 'Hover highlight badge in screenshot capture mode.',
-    apply: (state, doc) => {
-      state.resetForWorkbench();
-      state.isDockMenuOpen = true;
-      state.activeTool = 'screenshot';
-      state.hoveredElement = queryEl(doc, '#wb-pricing-card');
-      state.notify();
-    },
-  },
 
   // ── Comments & Pins ───────────────────────────────────────────────────────
   {
@@ -600,6 +588,203 @@ export const WORKBENCH_PRESETS: WorkbenchPreset[] = [
       state.resetForWorkbench();
       state.isDockMenuOpen = true;
       state.annotations = makeSampleAnnotations(doc);
+      state.notify();
+    },
+  },
+  {
+    id: 'pin-qa-answered',
+    group: 'Comments & Pins',
+    title: 'Pin Q&A (Unread Reply Attached)',
+    description:
+      'Answered comment pin with a monochrome unread badge on #wb-pricing-card. Hover to preview, click for inline reply/expand/resolve.',
+    apply: (state, doc) => {
+      state.resetForWorkbench();
+      state.isDockMenuOpen = true;
+      const card = queryEl(doc, '#wb-pricing-card');
+      state.annotations = [
+        {
+          id: 'ann_wb_qa_1',
+          timestamp: Date.now() - 180_000,
+          type: 'element',
+          targetSelector: '#wb-pricing-card',
+          bounds: boundsFor(card),
+          pathname: state.getCurrentPathname(),
+          comment: 'Why does the Pro Plan card use a 2px border here instead of a hairline ring?',
+          answeredAt: Date.now() - 35_000,
+          hasUnreadReply: true,
+          thread: [
+            {
+              id: 'msg_wb_a1',
+              author: 'agent',
+              agentId: 'claude-code',
+              timestamp: Date.now() - 35_000,
+              message:
+                'The thicker `2px` outline on `.pricing-featured` was added to preserve contrast against the tinted backdrop.\n\nIf you prefer a lighter look, switching to `1px solid rgba(255,255,255,0.22)` plus `box-shadow` keeps the hierarchy without heavy weight.',
+            },
+          ],
+        },
+      ];
+      state.notify();
+    },
+  },
+
+  // ── Q&A Threads ───────────────────────────────────────────────────────────
+  {
+    id: 'thread-panel-focused',
+    group: 'Q&A Threads',
+    title: 'Thread Panel: Focused Conversation',
+    description:
+      'Dedicated right-side Thread Panel open on a multi-turn Q&A thread (including inline code & fenced snippet) with conditional Threads dock icon.',
+    apply: (state, doc) => {
+      state.resetForWorkbench();
+      state.isDockMenuOpen = true;
+      state.reviewMode = 'live';
+      const card = queryEl(doc, '#wb-pricing-card');
+      const heroBtn = queryEl(doc, '#wb-primary-cta');
+      state.annotations = [
+        {
+          id: 'ann_wb_thread_main',
+          timestamp: Date.now() - 320_000,
+          type: 'element',
+          targetSelector: '#wb-pricing-card',
+          bounds: boundsFor(card),
+          pathname: state.getCurrentPathname(),
+          comment: 'Can we share the spacing tokens between the Pro card and the mobile drawer?',
+          answeredAt: Date.now() - 120_000,
+          hasUnreadReply: false,
+          thread: [
+            {
+              id: 'msg_wb_t1',
+              author: 'agent',
+              agentId: 'LUX Agent',
+              timestamp: Date.now() - 240_000,
+              message:
+                'Yes — both surfaces read `--space-card-pad` from `tokens.css`:\n\n```css\n.pricing-card {\n  padding: var(--space-card-pad, 20px);\n  gap: 12px;\n}\n```\n\nWant me to extract `--space-card-gap` too so the drawer inherits both?',
+            },
+            {
+              id: 'msg_wb_t2',
+              author: 'user',
+              timestamp: Date.now() - 160_000,
+              message: 'Wait — does `--space-card-gap` affect the compact checkout summary?',
+            },
+            {
+              id: 'msg_wb_t3',
+              author: 'agent',
+              agentId: 'LUX Agent',
+              timestamp: Date.now() - 90_000,
+              message:
+                'No, checkout uses `.summary-stack` with its own `8px` rhythm, so extracting `--space-card-gap` leaves checkout untouched.',
+            },
+          ],
+        },
+        {
+          id: 'ann_wb_thread_second',
+          timestamp: Date.now() - 400_000,
+          type: 'element',
+          targetSelector: '#wb-primary-cta',
+          bounds: boundsFor(heroBtn),
+          pathname: state.getCurrentPathname(),
+          comment: 'Is this CTA tracked under analytics_v2?',
+          answeredAt: Date.now() - 50_000,
+          hasUnreadReply: true,
+          thread: [
+            {
+              id: 'msg_wb_s1',
+              author: 'agent',
+              agentId: 'LUX Agent',
+              timestamp: Date.now() - 50_000,
+              message: 'Confirmed: `#wb-primary-cta` emits `cta_get_started_click` via `useTrackEvent`.',
+            },
+          ],
+        },
+      ];
+      state.isThreadPanelOpen = true;
+      state.activeThreadId = 'ann_wb_thread_main';
+      state.notify();
+    },
+  },
+  {
+    id: 'thread-panel-list',
+    group: 'Q&A Threads',
+    title: 'Thread Panel: All Threads List',
+    description:
+      'Dedicated Thread Panel list view across current and off-route pages (unread reply, read Q&A, and queued Batch follow-up).',
+    apply: (state, doc) => {
+      state.resetForWorkbench();
+      state.isDockMenuOpen = true;
+      state.reviewMode = 'batch';
+      const path = state.getCurrentPathname();
+      const card = queryEl(doc, '#wb-pricing-card');
+      const heroTitle = queryEl(doc, '#wb-hero-title');
+      state.annotations = [
+        {
+          id: 'ann_list_unread',
+          timestamp: Date.now() - 120_000,
+          type: 'element',
+          targetSelector: '#wb-pricing-card',
+          bounds: boundsFor(card),
+          pathname: path,
+          comment: 'Does the annual toggle apply a 20% discount dynamically?',
+          answeredAt: Date.now() - 25_000,
+          hasUnreadReply: true,
+          thread: [
+            {
+              id: 'msg_l1',
+              author: 'agent',
+              agentId: 'claude-code',
+              timestamp: Date.now() - 25_000,
+              message: 'Yes — `calculateAnnualTotal()` multiplies monthly cents by `0.8 * 12` cleanly.',
+            },
+          ],
+        },
+        {
+          id: 'ann_list_followup',
+          timestamp: Date.now() - 300_000,
+          type: 'element',
+          targetSelector: '#wb-hero-title',
+          bounds: boundsFor(heroTitle),
+          pathname: path,
+          comment: 'What fallback font renders on Linux when Inter fails to load?',
+          answeredAt: Date.now() - 210_000,
+          hasUnreadReply: false,
+          thread: [
+            {
+              id: 'msg_l2',
+              author: 'agent',
+              agentId: 'claude-code',
+              timestamp: Date.now() - 210_000,
+              message: 'It falls back through `system-ui, "Segoe UI", Roboto, sans-serif`.',
+            },
+            {
+              id: 'msg_l3',
+              author: 'user',
+              timestamp: Date.now() - 40_000,
+              message: 'Should we bundle an explicit `@font-face` woff2 subset instead?',
+            },
+          ],
+        },
+        {
+          id: 'ann_list_offroute',
+          timestamp: Date.now() - 600_000,
+          type: 'element',
+          targetSelector: '.billing-invoice-header',
+          pathname: '/settings/billing',
+          comment: 'Why is prorated tax rounded before discounts here?',
+          answeredAt: Date.now() - 480_000,
+          hasUnreadReply: false,
+          thread: [
+            {
+              id: 'msg_l4',
+              author: 'agent',
+              agentId: 'LUX Agent',
+              timestamp: Date.now() - 480_000,
+              message: 'Good catch — EU VAT rules apply discount first, then tax on the discounted subtotal.',
+            },
+          ],
+        },
+      ];
+      state.isThreadPanelOpen = true;
+      state.activeThreadId = null;
       state.notify();
     },
   },

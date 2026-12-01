@@ -22,13 +22,14 @@ description: In-browser visual review, live/batch UI editing, visual screenshot 
 ### 1. Read Pending Feedback
 Call \`lux_get_pending_review({ workspaceDir: "<abs-workspace-root>" })\`—it auto-discovers the active server, claims items \`in_progress\`, and returns \`sessionId\`, \`revisionHash\`, and \`nextCursor\`.
 
-### 2. Apply & Resolve
+### 2. Apply, Answer, & Resolve
+- **When the user asks a question on a pin:** Call \`lux_reply_to_comment({ annotationId, message, workspaceDir })\` using the comment's \`id: ...\` from the summary. Your answer attaches to the pin and opens in the browser's Thread Panel until the user resolves it (do not fake-resolve or dismiss Q&A pins).
 - **When variants are requested:** Call \`lux_propose_variants\` with 2–4 named options and \`resolveSessionId: "<sessionId>"\` (proposes and resolves atomically).
 - **For direct code edits:** Update the relevant component/style files, optionally verify pixels with \`lux_capture_visual\`, then call \`lux_resolve_review({ sessionId, expectedHash: "<revisionHash>", modifiedSelectors, reply, workspaceDir })\` to trigger the Green Verification Halo.
   - On a stale-hash conflict, re-read \`lux_get_pending_review\` to pick up newer feedback before resolving.
 
 ### 3. Start / Wait Loop (Live & Batch)
-- **If no server is running:** Start \`lux <dev-url-or-file> --port 4320\` in the background (use another free port if \`4320\` is busy) and tell the user to open \`http://127.0.0.1:<port>\` (**C** comments, **R** voice walkthrough, **V** styles, **S** screenshot; **Live** streams automatically, **Batch** waits for Submit Review).
+- **If no server is running:** Start \`lux <dev-url-or-file> --port 4320\` in the background (use another free port if \`4320\` is busy) and tell the user to open \`http://127.0.0.1:<port>\` (**C** comments, **R** voice walkthrough, **V** styles; **Live** streams automatically, **Batch** waits for Submit Review).
 - **Waiting for follow-up feedback:**
   - **Claude Code / Codex:** Lifecycle hooks (\`PostToolUse\` + \`Stop\`) wake automatically—end your turn. Launching \`lux\` from a shell command or calling any \`lux_*\` MCP tool binds this session; if the browser shows no agent listening, call \`lux_get_pending_review\` once to bind it.
   - **Antigravity:** If no waiter is running, launch \`npx lux-edit hook wait\` (\`WaitMsBeforeAsync: 500\`, \`IsDaemon: false\`) and end your turn so chat stays interactive.
@@ -51,14 +52,14 @@ If no \`lux\` server is running for the target URL (never kill an active server 
 \`\`\`bash
 lux <external-url> --port <port>
 \`\`\`
-Tell the user to open \`http://127.0.0.1:<port>\` (**C** comment or highlight text, **R** voice walkthrough, **V** inspect styles, **S** screenshot; **Live** or **Batch** mode).
+Tell the user to open \`http://127.0.0.1:<port>\` (**C** comment or highlight text, **R** voice walkthrough, **V** inspect styles; **Live** or **Batch** mode).
 
 ### 2. Read, Analyze & Resolve
 1. Call \`lux_get_pending_review({ workspaceDir: "<abs-workspace-root>" })\` (and optionally \`lux_capture_visual\` to inspect rendered pixels). Note \`sessionId\`, \`revisionHash\`, and \`nextCursor\`.
 2. **Respond without local edits:**
    - **UI teardowns:** Explain layout/CSS/interactions with reusable snippets, or call \`lux_propose_variants\` (2–4 live variations + \`resolveSessionId\`) to preview alternatives in-browser.
-   - **Articles/docs:** Answer questions and summarize highlighted passages, referencing each element's selector and text snippet.
-3. Unless already resolved via \`lux_propose_variants({ resolveSessionId })\`, call \`lux_resolve_review({ sessionId, expectedHash: "<revisionHash>", reply, workspaceDir })\` to record your answer in the drawer.
+   - **Questions / articles / docs:** Answer questions directly on each pin via \`lux_reply_to_comment({ annotationId, message, workspaceDir })\` so the Q&A thread stays pinned until the user resolves it.
+3. For session-wide notes not answered via \`lux_reply_to_comment\` or \`lux_propose_variants({ resolveSessionId })\`, call \`lux_resolve_review({ sessionId, expectedHash: "<revisionHash>", reply, workspaceDir })\` to record your summary in the drawer.
 
 ### 3. Wait for Follow-ups
 - **Claude Code / Codex:** Lifecycle hooks wake on new feedback—end your turn.

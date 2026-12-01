@@ -580,7 +580,7 @@ export function clearLiquidGlassMapCache(): void {
 }
 
 const GLASS_SURFACE_SELECTOR =
-  '.ve-launcher-btn, .ve-dock-menu, .ve-toolbar, .ve-drawer, .ve-comment-popover, .ve-variant-switcher-bar, .ve-pin-tooltip, .ve-pin, .ve-voice-pin';
+  '.ve-launcher-btn, .ve-dock-menu, .ve-toolbar, .ve-drawer, .ve-comment-popover, .ve-variant-switcher-bar, .ve-pin-tooltip, .ve-pin, .ve-voice-pin, .ve-thread-msg--floating, .ve-thread-list-item, .ve-thread-input-shell, .ve-thread-header-pill, .ve-thread-pin-btn, .ve-pin-thread-more-btn';
 
 const INTERACTIVE_GLASS_SELECTOR =
   '.ve-dock-item, .ve-launcher-btn, .ve-btn, .ve-mini-btn, .ve-tab-btn, .ve-mode-pill, .ve-variant-option-btn, .ve-pin, .ve-voice-pin';

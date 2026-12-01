@@ -19,6 +19,10 @@ interface WsControlPayload {
   userNote?: string;
   targetHash?: string;
   sessionId?: string;
+  annotationId?: string;
+  message?: string;
+  messageId?: string;
+  timestamp?: number;
 }
 
 interface PendingCapture {
@@ -110,6 +114,15 @@ export class WebSocketHub {
             payload: activeVariants,
           })
         );
+
+        // Send active comment Q&A threads so answered pins persist across reloads
+        const activeThreads = this.eventStore.getCommentThreads();
+        ws.send(
+          JSON.stringify({
+            type: 'SYNC_THREADS',
+            payload: activeThreads,
+          })
+        );
       } catch (err) {
         console.debug('[lux] Failed to send initial WebSocket handshake state:', err);
       }
@@ -145,6 +158,20 @@ export class WebSocketHub {
           } else if (msg.type === 'REVERT_VARIANT_DECISION') {
             if (ctrl.setId) {
               this.eventStore.revertVariantDecision(ctrl.setId, msg.sessionId || ctrl.sessionId);
+            }
+          } else if (msg.type === 'RESOLVE_COMMENT') {
+            if (ctrl.annotationId) {
+              this.eventStore.resolveCommentThread(ctrl.annotationId, msg.sessionId || ctrl.sessionId);
+            }
+          } else if (msg.type === 'COMMENT_FOLLOW_UP') {
+            if (ctrl.annotationId && ctrl.message) {
+              this.eventStore.recordCommentFollowUp({
+                annotationId: ctrl.annotationId,
+                message: ctrl.message,
+                messageId: ctrl.messageId,
+                timestamp: ctrl.timestamp,
+                sessionId: msg.sessionId || ctrl.sessionId,
+              });
             }
           } else if (msg.type === 'END_LIVE_REVIEW') {
             this.eventStore.endLiveReview();

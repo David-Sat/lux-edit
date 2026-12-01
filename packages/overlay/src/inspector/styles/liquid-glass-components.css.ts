@@ -744,8 +744,12 @@ export const LIQUID_GLASS_COMPONENTS_CSS = `
 .ve-root.ve-glass-liquid .ve-card-icon-btn,
 .ve-root.ve-glass-liquid .ve-composer-snap-btn,
 .ve-root.ve-glass-liquid .ve-pin-tooltip-edit-btn,
+.ve-root.ve-glass-liquid .ve-pin-tooltip-expand-btn,
 .ve-root.ve-glass-liquid .ve-pin-tooltip-resolve-btn,
 .ve-root.ve-glass-liquid .ve-pin-edit-save-btn,
+.ve-root.ve-glass-liquid .ve-thread-icon-btn,
+.ve-root.ve-glass-liquid .ve-thread-send-btn,
+.ve-root.ve-glass-liquid .ve-thread-submit-btn,
 .ve-root.ve-glass-liquid .ve-variant-option-btn,
 .ve-root.ve-glass-liquid .ve-variant-apply-btn,
 .ve-root.ve-glass-liquid .ve-variant-change-btn,
@@ -772,8 +776,12 @@ export const LIQUID_GLASS_COMPONENTS_CSS = `
 .ve-root.ve-glass-liquid .ve-card-icon-btn:active,
 .ve-root.ve-glass-liquid .ve-composer-snap-btn:active,
 .ve-root.ve-glass-liquid .ve-pin-tooltip-edit-btn:active,
+.ve-root.ve-glass-liquid .ve-pin-tooltip-expand-btn:active,
 .ve-root.ve-glass-liquid .ve-pin-tooltip-resolve-btn:active,
 .ve-root.ve-glass-liquid .ve-pin-edit-save-btn:active,
+.ve-root.ve-glass-liquid .ve-thread-icon-btn:active,
+.ve-root.ve-glass-liquid .ve-thread-send-btn:not(:disabled):active,
+.ve-root.ve-glass-liquid .ve-thread-submit-btn:active,
 .ve-root.ve-glass-liquid .ve-variant-option-btn:active,
 .ve-root.ve-glass-liquid .ve-variant-apply-btn:active,
 .ve-root.ve-glass-liquid .ve-variant-change-btn:active,
@@ -838,6 +846,13 @@ export const LIQUID_GLASS_COMPONENTS_CSS = `
     0 1px 4px rgba(0, 0, 0, 0.18);
 }
 
+.ve-root.ve-glass-liquid .ve-mini-btn.ve-icon-btn {
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.38),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.12),
+    0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
 .ve-root.ve-glass-liquid .ve-variant-option-btn {
   background: rgba(12, 18, 32, 0.54);
   box-shadow:
@@ -856,7 +871,9 @@ export const LIQUID_GLASS_COMPONENTS_CSS = `
 .ve-root.ve-glass-liquid .ve-shortcuts-btn,
 .ve-root.ve-glass-liquid .ve-card-icon-btn,
 .ve-root.ve-glass-liquid .ve-pin-tooltip-edit-btn,
+.ve-root.ve-glass-liquid .ve-pin-tooltip-expand-btn,
 .ve-root.ve-glass-liquid .ve-pin-tooltip-resolve-btn,
+.ve-root.ve-glass-liquid .ve-thread-icon-btn,
 .ve-root.ve-glass-liquid .ve-variant-delete-btn,
 .ve-root.ve-glass-liquid .ve-variant-close-btn,
 .ve-root.ve-glass-liquid .ve-voice-cancel-btn,
@@ -868,8 +885,8 @@ export const LIQUID_GLASS_COMPONENTS_CSS = `
 }
 
 .ve-root.ve-glass-liquid .ve-variant-close-btn {
-  inline-size: 22px;
-  block-size: 22px;
+  inline-size: 24px;
+  block-size: 24px;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.18);
 }
@@ -877,6 +894,55 @@ export const LIQUID_GLASS_COMPONENTS_CSS = `
 .ve-root.ve-glass-liquid .ve-voice-cancel-btn {
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* Dark smoked glass controls for free-floating Q&A & Pin Q&A islands */
+.ve-root.ve-glass-liquid .ve-thread-drawer .ve-close-btn,
+.ve-root.ve-glass-liquid .ve-thread-drawer .ve-card-icon-btn,
+.ve-root.ve-glass-liquid .ve-thread-drawer .ve-thread-icon-btn,
+.ve-root.ve-glass-liquid .ve-thread-drawer .ve-thread-submit-btn,
+.ve-root.ve-glass-liquid .ve-pin-tooltip--thread .ve-pin-tooltip-expand-btn,
+.ve-root.ve-glass-liquid .ve-pin-tooltip--thread .ve-pin-tooltip-resolve-btn,
+.ve-root.ve-glass-liquid .ve-pin-tooltip--thread .ve-thread-submit-btn {
+  pointer-events: auto;
+  background: rgba(12, 18, 32, 0.64);
+  border-color: rgba(255, 255, 255, 0.26);
+  color: #f8fafc;
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.38),
+    inset 0 -1px 0.75px rgba(255, 255, 255, 0.12),
+    0 6px 18px -2px rgba(0, 0, 0, 0.3);
+}
+
+.ve-root.ve-glass-liquid .ve-thread-drawer .ve-close-btn:hover,
+.ve-root.ve-glass-liquid .ve-thread-drawer .ve-card-icon-btn:hover,
+.ve-root.ve-glass-liquid .ve-thread-drawer .ve-thread-icon-btn:hover,
+.ve-root.ve-glass-liquid .ve-thread-drawer .ve-thread-submit-btn:hover,
+.ve-root.ve-glass-liquid .ve-pin-tooltip--thread .ve-pin-tooltip-expand-btn:hover,
+.ve-root.ve-glass-liquid .ve-pin-tooltip--thread .ve-pin-tooltip-resolve-btn:hover,
+.ve-root.ve-glass-liquid .ve-pin-tooltip--thread .ve-thread-submit-btn:hover {
+  background: rgba(16, 24, 42, 0.82);
+  border-color: rgba(255, 255, 255, 0.52);
+  color: #ffffff;
+}
+
+.ve-root.ve-glass-liquid .ve-thread-drawer .ve-thread-send-btn,
+.ve-root.ve-glass-liquid .ve-pin-tooltip--thread .ve-thread-send-btn {
+  pointer-events: auto;
+  box-shadow:
+    0 6px 18px -2px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.ve-root.ve-glass-liquid .ve-thread-drawer .ve-thread-send-btn:disabled,
+.ve-root.ve-glass-liquid .ve-pin-tooltip--thread .ve-thread-send-btn:disabled {
+  opacity: 1;
+  background: rgba(12, 18, 32, 0.62);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: rgba(241, 245, 249, 0.45);
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.24),
+    0 6px 16px -2px rgba(0, 0, 0, 0.26);
 }
 
 `;

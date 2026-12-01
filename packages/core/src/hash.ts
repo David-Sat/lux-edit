@@ -90,6 +90,10 @@ export function computeBatchRevisionHash(batch: Partial<VisualEditBatch>): strin
         tr: sec.transcript,
         tg: sec.targets.map((tg) => tg.targetSelector),
       })),
+      thread: (a.thread || []).map((m) => ({
+        a: m.author,
+        m: m.message,
+      })),
     })),
     voice: (batch.voiceReviews || []).map((v) => ({
       tr: v.annotatedTranscript || v.transcript,
