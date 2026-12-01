@@ -42,6 +42,82 @@ export interface LocatePinTargetOptions {
   offsetY?: number;
 }
 
+export interface PinTooltipPlacementOptions {
+  x: number;
+  y: number;
+  viewportX: number;
+  viewportY: number;
+  viewportWidth: number;
+  viewportHeight: number;
+  tooltipWidth: number;
+  tooltipHeight: number;
+  pinGap?: number;
+  margin?: number;
+}
+
+export interface PinTooltipPlacement {
+  placement: 'above' | 'below';
+  left: number;
+  top: number;
+  translateX: string;
+  translateY: string;
+  maxHeight: number | null;
+}
+
+/**
+ * Computes viewport-aware vertical placement (above/below), clamped horizontal offset,
+ * and bounded max-height when a tooltip or thread popover exceeds available space.
+ */
+export function computePinTooltipPlacement({
+  x,
+  y,
+  viewportX,
+  viewportY,
+  viewportWidth,
+  viewportHeight,
+  tooltipWidth,
+  tooltipHeight,
+  pinGap = 19,
+  margin = 12,
+}: PinTooltipPlacementOptions): PinTooltipPlacement {
+  const vpW = Math.max(1, viewportWidth);
+  const vpH = Math.max(1, viewportHeight);
+  const spaceAbove = Math.max(0, viewportY - pinGap - margin);
+  const spaceBelow = Math.max(0, vpH - viewportY - pinGap - margin);
+
+  let placement: 'above' | 'below';
+  if (tooltipHeight <= spaceAbove) {
+    placement = 'above';
+  } else if (tooltipHeight <= spaceBelow) {
+    placement = 'below';
+  } else {
+    placement = spaceBelow >= spaceAbove ? 'below' : 'above';
+  }
+
+  const top = placement === 'below' ? y + pinGap : y - pinGap;
+  const translateY = placement === 'below' ? '0%' : '-100%';
+  const chosenSpace = placement === 'below' ? spaceBelow : spaceAbove;
+  const maxHeight =
+    tooltipHeight > chosenSpace
+      ? Math.min(Math.max(160, Math.floor(chosenSpace)), Math.max(160, Math.floor(vpH - margin * 2)))
+      : null;
+
+  const effectiveWidth = Math.max(1, tooltipWidth);
+  const desiredVpLeft = viewportX - effectiveWidth / 2;
+  const maxVpLeft = Math.max(margin, vpW - margin - effectiveWidth);
+  const clampedVpLeft = Math.min(Math.max(desiredVpLeft, margin), maxVpLeft);
+  const left = x + (clampedVpLeft - viewportX);
+
+  return {
+    placement,
+    left,
+    top,
+    translateX: '0%',
+    translateY,
+    maxHeight,
+  };
+}
+
 /**
  * Measures the viewport-relative origin of the document-space pin layer so
  * `rect - anchor` maps cleanly into CSS coordinates even when host body margins or offsets exist.

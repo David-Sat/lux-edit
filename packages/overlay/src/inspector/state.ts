@@ -1020,6 +1020,7 @@ export class OverlayStateManager {
     const threads = this.getActiveThreads();
     this.isDrawerOpen = false;
     this.isShortcutsPanelOpen = false;
+    this.isDockMenuOpen = true;
     this.isThreadPanelOpen = true;
 
     let targetId: string | null = annotationId !== undefined ? annotationId : null;

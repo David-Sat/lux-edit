@@ -1,8 +1,12 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { h, render } from 'preact';
+import { act } from 'preact/test-utils';
+import { CommentPins } from '../inspector/comment-pins.js';
 import { FormattedThreadMessage } from '../inspector/comment-thread.js';
 import { sanitizeMarkdownHref } from '../inspector/markdown.js';
+import { computePinTooltipPlacement } from '../inspector/pin-position.js';
+import { OverlayStateManager } from '../inspector/state.js';
 
 describe('FormattedThreadMessage Markdown rendering', () => {
   let mountEl: HTMLDivElement;
@@ -224,5 +228,242 @@ describe('FormattedThreadMessage Markdown rendering', () => {
     expect(body.querySelector('ol.ve-thread-ordered-list')).not.toBeNull();
     expect(body.querySelector('blockquote.ve-thread-blockquote')).not.toBeNull();
     expect(body.querySelector('table.ve-thread-table')).not.toBeNull();
+  });
+});
+
+describe('computePinTooltipPlacement', () => {
+  it('opens above without maxHeight when tooltip fits cleanly above', () => {
+    const res = computePinTooltipPlacement({
+      x: 500,
+      y: 500,
+      viewportX: 500,
+      viewportY: 500,
+      viewportWidth: 1200,
+      viewportHeight: 900,
+      tooltipWidth: 332,
+      tooltipHeight: 320,
+    });
+
+    expect(res.placement).toBe('above');
+    expect(res.top).toBe(481);
+    expect(res.translateY).toBe('-100%');
+    expect(res.translateX).toBe('0%');
+    expect(res.left).toBe(334);
+    expect(res.maxHeight).toBeNull();
+  });
+
+  it('flips below immediately when tall tooltip exceeds spaceAbove even past old 340px threshold', () => {
+    const res = computePinTooltipPlacement({
+      x: 500,
+      y: 420,
+      viewportX: 500,
+      viewportY: 420,
+      viewportWidth: 1200,
+      viewportHeight: 1000,
+      tooltipWidth: 332,
+      tooltipHeight: 500,
+    });
+
+    expect(res.placement).toBe('below');
+    expect(res.top).toBe(439);
+    expect(res.translateY).toBe('0%');
+    expect(res.maxHeight).toBeNull();
+  });
+
+  it('picks the side with more space and bounds maxHeight when neither side fits the full tooltip', () => {
+    const res = computePinTooltipPlacement({
+      x: 400,
+      y: 360,
+      viewportX: 400,
+      viewportY: 360,
+      viewportWidth: 1000,
+      viewportHeight: 760,
+      tooltipWidth: 332,
+      tooltipHeight: 520,
+    });
+
+    // spaceAbove = 360 - 19 - 12 = 329; spaceBelow = 760 - 360 - 19 - 12 = 369
+    expect(res.placement).toBe('below');
+    expect(res.top).toBe(379);
+    expect(res.translateY).toBe('0%');
+    expect(res.maxHeight).toBe(369);
+  });
+
+  it('clamps left smoothly inside viewport margins near both left and right edges', () => {
+    const leftEdge = computePinTooltipPlacement({
+      x: 10,
+      y: 400,
+      viewportX: 10,
+      viewportY: 400,
+      viewportWidth: 1000,
+      viewportHeight: 800,
+      tooltipWidth: 332,
+      tooltipHeight: 200,
+    });
+    expect(leftEdge.left).toBe(12);
+
+    const rightEdge = computePinTooltipPlacement({
+      x: 990,
+      y: 400,
+      viewportX: 990,
+      viewportY: 400,
+      viewportWidth: 1000,
+      viewportHeight: 800,
+      tooltipWidth: 332,
+      tooltipHeight: 200,
+    });
+    expect(rightEdge.left).toBe(1000 - 12 - 332);
+  });
+});
+
+describe('CommentPins viewport-aware tooltip placement integration', () => {
+  const flushRender = () => new Promise<void>((resolve) => setTimeout(() => resolve(), 30));
+  const storageMap = new Map<string, string>();
+  const origInnerWidth = window.innerWidth;
+  const origInnerHeight = window.innerHeight;
+  const origOffsetWidthDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+  const origOffsetHeightDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+
+  beforeEach(() => {
+    storageMap.clear();
+    const mockStorage = {
+      getItem: (key: string) => storageMap.get(key) ?? null,
+      setItem: (key: string, val: string) => storageMap.set(key, String(val)),
+      removeItem: (key: string) => storageMap.delete(key),
+      clear: () => storageMap.clear(),
+      get length() {
+        return storageMap.size;
+      },
+      key: (i: number) => Array.from(storageMap.keys())[i] ?? null,
+    };
+    Object.defineProperty(window, 'localStorage', { value: mockStorage, configurable: true });
+    Object.defineProperty(globalThis, 'localStorage', { value: mockStorage, configurable: true });
+
+    window.history.replaceState({}, '', '/');
+    document.body.innerHTML = '';
+
+    (globalThis as Record<string, unknown>).WebSocket = class {
+      public readyState = 1;
+      public send = vi.fn();
+      public close = vi.fn();
+      public onmessage = null;
+      public onclose = null;
+    };
+    (globalThis as Record<string, unknown>).fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    });
+
+    OverlayStateManager.resetInstance();
+  });
+
+  afterEach(() => {
+    OverlayStateManager.resetInstance();
+    delete (globalThis as Record<string, unknown>).WebSocket;
+    Object.defineProperty(window, 'innerWidth', { value: origInnerWidth, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: origInnerHeight, configurable: true });
+    if (origOffsetWidthDesc) {
+      Object.defineProperty(HTMLElement.prototype, 'offsetWidth', origOffsetWidthDesc);
+    } else {
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetWidth;
+    }
+    if (origOffsetHeightDesc) {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', origOffsetHeightDesc);
+    } else {
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetHeight;
+    }
+    document.body.innerHTML = '';
+    vi.restoreAllMocks();
+  });
+
+  it('measures tall thread tooltips and flips below or constrains maxBlockSize instead of clipping at the top', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get() {
+        return (this as HTMLElement).classList?.contains('ve-pin-tooltip') ? 332 : 0;
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get() {
+        return (this as HTMLElement).classList?.contains('ve-pin-tooltip') ? 460 : 0;
+      },
+    });
+
+    Object.defineProperty(window, 'innerWidth', { value: 1200, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true });
+
+    const target = document.createElement('div');
+    target.id = 'hero-card';
+    target.getBoundingClientRect = () =>
+      ({
+        left: 200,
+        top: 400,
+        width: 240,
+        height: 120,
+        right: 440,
+        bottom: 520,
+        x: 200,
+        y: 400,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    document.body.appendChild(target);
+
+    const state = OverlayStateManager.getInstance();
+    state.handleRouteChange('/');
+    state.annotations = [
+      {
+        id: 'ann_tall_1',
+        timestamp: Date.now() - 60_000,
+        type: 'element',
+        targetSelector: '#hero-card',
+        bounds: { x: 200, y: 400, width: 240, height: 120 },
+        pathname: '/',
+        comment: 'Tall markdown reply question',
+        answeredAt: Date.now() - 10_000,
+        hasUnreadReply: false,
+        thread: [
+          {
+            id: 'reply_tall',
+            author: 'agent',
+            message: '### Summary\n\n- Line 1\n- Line 2\n- Line 3',
+            timestamp: Date.now(),
+          },
+        ],
+      },
+    ];
+
+    const mount = document.createElement('div');
+    document.body.appendChild(mount);
+
+    render(h(CommentPins, {}), mount);
+    await flushRender();
+
+    const pin = mount.querySelector('.ve-pin') as HTMLElement;
+    expect(pin).not.toBeNull();
+
+    // viewportY = 400 + 12 = 412 => spaceAbove = 381 (< 460), spaceBelow = 900 - 412 - 31 = 457
+    await act(() => {
+      pin.click();
+    });
+    await flushRender();
+
+    let tooltip = mount.querySelector('.ve-pin-tooltip') as HTMLElement | null;
+    expect(tooltip).not.toBeNull();
+    expect(tooltip?.classList.contains('ve-pin-tooltip-below')).toBe(true);
+
+    // Shrink viewport height so neither side fits 460px; spaceAbove (381) > spaceBelow (257)
+    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true });
+    await act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    await flushRender();
+
+    tooltip = mount.querySelector('.ve-pin-tooltip') as HTMLElement | null;
+    expect(tooltip?.classList.contains('ve-pin-tooltip-above')).toBe(true);
+    expect(tooltip?.classList.contains('ve-pin-tooltip--constrained')).toBe(true);
+    expect(tooltip?.style.maxBlockSize).toBe('381px');
+
+    render(null, mount);
   });
 });
