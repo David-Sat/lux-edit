@@ -51,4 +51,86 @@ describe('lux update command', () => {
     expect(initSpy).toHaveBeenCalled();
     expect(logs.some((l) => l.includes('already up to date'))).toBe(true);
   });
+
+  it('spawns the newly installed global lux binary for init after upgrading', async () => {
+    vi.spyOn(core, 'checkForUpdates').mockResolvedValueOnce({
+      updateAvailable: true,
+      currentVersion: '0.20.0',
+      latestVersion: '0.21.0',
+      changelogUrl: 'https://github.com/David-Sat/lux-edit/releases/tag/lux-edit-v0.21.0',
+    });
+
+    const initSpy = vi.spyOn(init, 'runInit');
+    const calls: Array<{ cmd: string; args: string[] }> = [];
+
+    const res = await runUpdate({
+      autoUpdate: true,
+      currentVersion: '0.20.0',
+      logger: () => {},
+      execCommand: (cmd, args) => {
+        calls.push({ cmd, args });
+      },
+    });
+
+    expect(res.updateAvailable).toBe(true);
+    expect(calls).toEqual([
+      { cmd: 'npm', args: ['install', '-g', 'lux-edit@latest'] },
+      { cmd: 'lux', args: ['init', '--yes', '--global', '--auto-update'] },
+    ]);
+    expect(initSpy).not.toHaveBeenCalled();
+  });
+
+  it('falls back to npx lux-edit@latest init when global npm install fails', async () => {
+    vi.spyOn(core, 'checkForUpdates').mockResolvedValueOnce({
+      updateAvailable: true,
+      currentVersion: '0.20.0',
+      latestVersion: '0.21.0',
+      changelogUrl: 'https://github.com/David-Sat/lux-edit/releases/tag/lux-edit-v0.21.0',
+    });
+
+    const initSpy = vi.spyOn(init, 'runInit');
+    const calls: Array<{ cmd: string; args: string[] }> = [];
+
+    await runUpdate({
+      currentVersion: '0.20.0',
+      logger: () => {},
+      execCommand: (cmd, args) => {
+        calls.push({ cmd, args });
+        if (cmd === 'npm') {
+          throw new Error('EACCES');
+        }
+      },
+    });
+
+    expect(calls).toEqual([
+      { cmd: 'npm', args: ['install', '-g', 'lux-edit@latest'] },
+      { cmd: 'npx', args: ['-y', 'lux-edit@latest', 'init', '--yes', '--global'] },
+    ]);
+    expect(initSpy).not.toHaveBeenCalled();
+  });
+
+  it('falls back to in-process runInit if spawning both lux and npx fails', async () => {
+    vi.spyOn(core, 'checkForUpdates').mockResolvedValueOnce({
+      updateAvailable: true,
+      currentVersion: '0.20.0',
+      latestVersion: '0.21.0',
+      changelogUrl: 'https://github.com/David-Sat/lux-edit/releases/tag/lux-edit-v0.21.0',
+    });
+
+    const initSpy = vi.spyOn(init, 'runInit').mockResolvedValueOnce(undefined as any);
+    const logs: string[] = [];
+
+    await runUpdate({
+      currentVersion: '0.20.0',
+      logger: (msg) => logs.push(msg),
+      execCommand: () => {
+        throw new Error('offline');
+      },
+    });
+
+    expect(initSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ yes: true, global: true })
+    );
+    expect(logs.some((l) => l.includes('Refreshed agent skills and MCP settings'))).toBe(true);
+  });
 });
