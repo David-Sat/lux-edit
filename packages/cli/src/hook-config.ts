@@ -56,6 +56,8 @@ interface HookCommandEntry {
   timeout?: number;
   /** Claude Code only: permission-rule filter evaluated before the hook process is spawned. */
   if?: string;
+  /** Claude Code only: runs the command in the background and wakes the model on exit code 2. */
+  asyncRewake?: boolean;
   [key: string]: unknown;
 }
 
@@ -164,13 +166,18 @@ export function mergeHarnessHooksConfig(
       events.push({ event: 'Interrupt', timeout: 3 });
     }
 
+    const isClaudeCode = harness === 'claude-code' || harness === 'claude';
     for (const { event, timeout, groups } of events) {
       const existingList = Array.isArray(hooksMap[event]) ? (hooksMap[event] as unknown[]) : [];
       const { cleaned } = stripGeneratedHooksFromList(existingList);
-      const command = `${cmd} hook event --harness ${harness} --event ${event}`;
+      const useAsyncRewake = isClaudeCode && event === 'Stop';
+      const command = `${cmd} hook event --harness ${harness} --event ${event}${useAsyncRewake ? ' --rewake' : ''}`;
 
       for (const group of groups ?? [undefined]) {
         const handler: HookCommandEntry = { type: 'command', command, timeout };
+        if (useAsyncRewake) {
+          handler.asyncRewake = true;
+        }
         if (group?.if) {
           handler.if = group.if;
         }

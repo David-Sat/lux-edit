@@ -579,6 +579,20 @@ export function formatStopContinuationOutput(
   return { decision: 'block', reason };
 }
 
+/** Formats the CLI stdout/stderr and exit code for `lux-edit hook event`, supporting `--rewake` for Claude Code asyncRewake. */
+export function formatHookEventExit(
+  out: HookDecisionOutput,
+  rewake: boolean
+): { exitCode: number; stdout?: string; stderr?: string } {
+  if (!rewake) {
+    return { exitCode: 0, stdout: JSON.stringify(out) + '\n' };
+  }
+  if ('reason' in out && typeof out.reason === 'string' && out.reason) {
+    return { exitCode: 2, stderr: out.reason + '\n' };
+  }
+  return { exitCode: 0 };
+}
+
 /**
  * Executes a single lifecycle hook event against the local lux server.
  * Fails open (`{}`) if the server is not running or if no review session is attached.
@@ -592,6 +606,7 @@ export async function handleHookEvent(
     maxWaitMs?: number;
     pollTickMs?: number;
     forceLongPoll?: boolean;
+    waiterId?: string;
     /** How long PostToolUse waits for a just-launched lux server to come up (default 8s). */
     serverLaunchWaitMs?: number;
     serverLaunchRetryMs?: number;
@@ -702,6 +717,8 @@ To enable seamless Live/Batch browser wakeups without locking the Antigravity ch
   const maxWaitMs = options.maxWaitMs ?? 540_000; // 9 minutes max hold
   const pollTickMs = Math.min(options.pollTickMs ?? 25_000, maxWaitMs);
   const deadline = Date.now() + maxWaitMs;
+  const stopWaiterId =
+    normalized.event === 'Stop' ? options.waiterId || `stop_${process.pid}_${Date.now()}` : undefined;
 
   while (true) {
     try {
@@ -715,6 +732,7 @@ To enable seamless Live/Batch browser wakeups without locking the Antigravity ch
           sessionId: normalized.sessionId,
           event: normalized.event,
           seenCursor: normalized.seenCursor,
+          waiterId: stopWaiterId,
           waitMs: currentWaitMs,
         },
         currentWaitMs + 2500
@@ -724,7 +742,7 @@ To enable seamless Live/Batch browser wakeups without locking the Antigravity ch
         return {};
       }
 
-      if (result.listening !== true || result.endedByUser === true) {
+      if (result.listening !== true || result.endedByUser === true || result.superseded === true) {
         return {};
       }
 

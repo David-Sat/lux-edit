@@ -7,6 +7,7 @@ import {
   normalizeHookPayload,
   findLuxShellInvocation,
   formatStopContinuationOutput,
+  formatHookEventExit,
   mergeHarnessHooksConfig,
   removeHarnessHooksConfig,
   getAntigravityHooksContent,
@@ -71,7 +72,7 @@ describe('Multi-Harness Lifecycle Hooks (Antigravity, Claude Code, Codex)', () =
     expect(normalized!.toolName).toBe('mcp__lux__lux_resolve_review');
   });
 
-  it('formats Stop continuation decisions per harness specification', () => {
+  it('formats Stop continuation decisions per harness specification and formats --rewake exits', () => {
     const agyOut = formatStopContinuationOutput('antigravity', 'New feedback #1');
     expect(agyOut).toEqual({
       decision: 'continue',
@@ -88,6 +89,18 @@ describe('Multi-Harness Lifecycle Hooks (Antigravity, Claude Code, Codex)', () =
     expect(codexOut).toEqual({
       decision: 'block',
       reason: 'New feedback #1',
+    });
+
+    expect(formatHookEventExit(claudeOut, false)).toEqual({
+      exitCode: 0,
+      stdout: JSON.stringify(claudeOut) + '\n',
+    });
+    expect(formatHookEventExit(claudeOut, true)).toEqual({
+      exitCode: 2,
+      stderr: 'New feedback #1\n',
+    });
+    expect(formatHookEventExit({}, true)).toEqual({
+      exitCode: 0,
     });
   });
 
@@ -170,8 +183,20 @@ describe('Multi-Harness Lifecycle Hooks (Antigravity, Claude Code, Codex)', () =
     expect(defaultSess!.sessionId).toBe('default');
   });
 
-  it('generates Claude Code PostToolUse groups for lux MCP tools and Bash-launched lux servers', () => {
+  it('generates Claude Code PostToolUse groups and asyncRewake Stop hook, replacing legacy Stop hooks idempotently', () => {
     const settingsPath = path.join(testDir, 'claude-settings.json');
+    fs.writeFileSync(
+      settingsPath,
+      JSON.stringify({
+        hooks: {
+          Stop: [
+            {
+              hooks: [{ type: 'command', command: 'lux-edit hook event --harness claude-code --event Stop', timeout: 600 }],
+            },
+          ],
+        },
+      })
+    );
     mergeHarnessHooksConfig(settingsPath, 'claude-code');
     // Re-running install must stay idempotent rather than stacking duplicate groups.
     mergeHarnessHooksConfig(settingsPath, 'claude-code');
@@ -194,9 +219,18 @@ describe('Multi-Harness Lifecycle Hooks (Antigravity, Claude Code, Codex)', () =
         ],
       },
     ]);
-    expect(hooks.Stop).toHaveLength(1);
-    expect(hooks.Stop[0].matcher).toBeUndefined();
-    expect(hooks.Stop[0].hooks[0].if).toBeUndefined();
+    expect(hooks.Stop).toEqual([
+      {
+        hooks: [
+          {
+            type: 'command',
+            command: 'lux-edit hook event --harness claude-code --event Stop --rewake',
+            timeout: 600,
+            asyncRewake: true,
+          },
+        ],
+      },
+    ]);
   });
 
   it('generates a single tool-name regex matcher for Codex, which has no input-based filter', () => {
@@ -211,6 +245,8 @@ describe('Multi-Harness Lifecycle Hooks (Antigravity, Claude Code, Codex)', () =
     expect(re.test('Bash')).toBe(true);
     expect(re.test('mcp__lux__lux_get_pending_review')).toBe(true);
     expect(re.test('apply_patch')).toBe(false);
+    expect(hooks.Stop[0].hooks[0].asyncRewake).toBeUndefined();
+    expect(hooks.Stop[0].hooks[0].command).not.toContain('--rewake');
     expect(hooks.Interrupt).toHaveLength(1);
   });
 
@@ -372,6 +408,7 @@ describe('Multi-Harness Lifecycle Hooks (Antigravity, Claude Code, Codex)', () =
       feedbackAvailable: false,
       cursor: 1,
     };
+    const postedHookBodies: Array<Record<string, unknown>> = [];
 
     const server = http.createServer((req, res) => {
       if (req.url === '/__visual_edit__/api/status') {
@@ -380,8 +417,19 @@ describe('Multi-Harness Lifecycle Hooks (Antigravity, Claude Code, Codex)', () =
         return;
       }
       if (req.url === '/__visual_edit__/api/hooks' && req.method === 'POST') {
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(hookResponse));
+        let raw = '';
+        req.on('data', (chunk) => {
+          raw += chunk;
+        });
+        req.on('end', () => {
+          try {
+            postedHookBodies.push(JSON.parse(raw) as Record<string, unknown>);
+          } catch {
+            // ignore
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(hookResponse));
+        });
         return;
       }
       res.writeHead(404);
@@ -471,8 +519,28 @@ describe('Multi-Harness Lifecycle Hooks (Antigravity, Claude Code, Codex)', () =
         decision: 'block',
         reason: '[LUX VISUAL REVIEW INTERRUPTION]\nClaude batch wakeup.',
       });
+      expect(typeof postedHookBodies.at(-1)?.waiterId).toBe('string');
+
+      // 5b. Superseded Stop hook waiter exits cleanly with {}
+      hookResponse = {
+        listening: false,
+        feedbackAvailable: false,
+        superseded: true,
+      };
+      const resultSuperseded = await handleHookEvent(
+        { session_id: 'claude_session_A', cwd: testDir },
+        { harness: 'claude-code', event: 'Stop', serverUrl, waiterId: 'stop_superseded_1', maxWaitMs: 500, pollTickMs: 100 }
+      );
+      expect(resultSuperseded).toEqual({});
+      expect(postedHookBodies.at(-1)?.waiterId).toBe('stop_superseded_1');
 
       // 6. Background waiter (handleHookWait) wakes with feedback reason or exits cleanly when superseded
+      hookResponse = {
+        listening: true,
+        feedbackAvailable: true,
+        cursor: 3,
+        reason: '[LUX VISUAL REVIEW INTERRUPTION]\nClaude batch wakeup.',
+      };
       const waitRes = await handleHookWait({
         harness: 'antigravity',
         sessionId: 'agent_session_A',
