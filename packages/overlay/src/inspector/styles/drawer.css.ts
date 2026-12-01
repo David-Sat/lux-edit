@@ -1605,6 +1605,7 @@ export const DRAWER_CSS = `
   padding: 8px 11px;
   display: flex;
   flex-direction: column;
+  min-inline-size: 0;
   font-size: 12px;
   line-height: 1.45;
   box-sizing: border-box;
@@ -1649,24 +1650,112 @@ export const DRAWER_CSS = `
   color: #f8fafc;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   word-break: break-word;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.ve-thread-msg-body > * + * {
+  margin-top: 6px;
+}
+
+.ve-thread-msg-body > * + .ve-thread-heading {
+  margin-top: 9px;
+}
+
+.ve-thread-msg-body strong {
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.ve-thread-msg-body em {
+  font-style: italic;
+}
+
+.ve-thread-del {
+  text-decoration: line-through;
+  color: rgba(248, 250, 252, 0.68);
 }
 
 .ve-thread-paragraph {
   margin: 0;
 }
 
-.ve-thread-paragraph + .ve-thread-paragraph,
-.ve-thread-bullets + .ve-thread-paragraph,
-.ve-thread-code-block + .ve-thread-paragraph {
-  margin-top: 6px;
+.ve-thread-heading {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: #ffffff;
 }
 
-.ve-thread-bullets {
-  margin: 4px 0 0;
+.ve-thread-h1 {
+  font-size: 1.18em;
+}
+
+.ve-thread-h2 {
+  font-size: 1.1em;
+}
+
+.ve-thread-h3 {
+  font-size: 1.02em;
+}
+
+.ve-thread-bullets,
+.ve-thread-ordered-list {
+  margin: 0;
   padding-inline-start: 16px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+}
+
+.ve-thread-task-item {
+  list-style: none;
+  margin-inline-start: -16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.ve-thread-task-check {
+  flex-shrink: 0;
+  font-size: 1em;
+  line-height: 1.35;
+  color: rgba(248, 250, 252, 0.72);
+}
+
+.ve-thread-task-check.is-checked {
+  color: #86efac;
+}
+
+.ve-thread-link {
+  color: #93c5fd;
+  text-decoration: underline;
+  text-decoration-color: rgba(147, 197, 253, 0.45);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.ve-thread-link:hover {
+  color: #bfdbfe;
+  text-decoration-color: rgba(191, 219, 254, 0.85);
+}
+
+.ve-thread-blockquote {
+  margin: 0;
+  padding: 2px 0 2px 10px;
+  border-inline-start: 2px solid rgba(255, 255, 255, 0.42);
+  color: rgba(248, 250, 252, 0.88);
+}
+
+.ve-thread-blockquote > * + * {
+  margin-top: 4px;
+}
+
+.ve-thread-hr {
+  margin: 4px 0;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
 }
 
 .ve-thread-inline-code {
@@ -1679,8 +1768,28 @@ export const DRAWER_CSS = `
   color: #ffffff;
 }
 
+.ve-thread-code-wrap {
+  border-radius: 7px;
+  background: rgba(6, 10, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+  max-inline-size: 100%;
+}
+
+.ve-thread-code-lang {
+  padding: 3px 9px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: lowercase;
+  color: rgba(226, 232, 240, 0.72);
+  background: rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
 .ve-thread-code-block {
-  margin: 6px 0 0;
+  margin: 0;
   padding: 7px 9px;
   border-radius: 7px;
   background: rgba(6, 10, 18, 0.72);
@@ -1691,6 +1800,52 @@ export const DRAWER_CSS = `
   color: #f8fafc;
   overflow-x: auto;
   white-space: pre;
+}
+
+.ve-thread-code-wrap > .ve-thread-code-block {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ve-thread-table-wrap {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(6, 10, 18, 0.56);
+}
+
+.ve-thread-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  line-height: 1.38;
+  text-align: left;
+}
+
+.ve-thread-table th,
+.ve-thread-table td {
+  padding: 4px 8px;
+  vertical-align: top;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ve-thread-table th:last-child,
+.ve-thread-table td:last-child {
+  border-inline-end: none;
+}
+
+.ve-thread-table tr:last-child td {
+  border-bottom: none;
+}
+
+.ve-thread-table th {
+  font-weight: 600;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .ve-thread-composer-footer {
