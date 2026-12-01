@@ -1,4 +1,4 @@
-import { ComponentChildren, Fragment, h } from 'preact';
+import { h } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import {
   CommentAnnotation,
@@ -7,97 +7,14 @@ import {
   isAnnotationAwaitingAgent,
 } from '@visual-edit/core';
 import { GlassChrome } from './liquid-glass-defs.js';
+import { renderMarkdownBlocks } from './markdown.js';
 
-function renderInlineFormatting(text: string): ComponentChildren[] {
-  const parts: ComponentChildren[] = [];
-  const tokenPattern = /(`[^`\n]+`)/g;
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = tokenPattern.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      parts.push(text.slice(lastIndex, match.index));
-    }
-    const raw = match[1];
-    parts.push(
-      <code key={`ic_${match.index}`} class="ve-thread-inline-code">
-        {raw.slice(1, -1)}
-      </code>
-    );
-    lastIndex = match.index + raw.length;
-  }
-
-  if (lastIndex < text.length) {
-    parts.push(text.slice(lastIndex));
-  }
-  return parts.length > 0 ? parts : [text];
-}
-
-function renderTextSegment(segment: string, keyPrefix: string): ComponentChildren[] {
-  const blocks = segment.split(/\n{2,}/);
-  const out: ComponentChildren[] = [];
-
-  blocks.forEach((block, bIdx) => {
-    const trimmed = block.trim();
-    if (!trimmed) return;
-
-    const lines = trimmed.split('\n');
-    const bulletLines = lines.every((l) => /^\s*[-*•]\s+/.test(l));
-
-    if (bulletLines) {
-      out.push(
-        <ul key={`${keyPrefix}_ul_${bIdx}`} class="ve-thread-bullets">
-          {lines.map((line, lIdx) => (
-            <li key={lIdx}>{renderInlineFormatting(line.replace(/^\s*[-*•]\s+/, ''))}</li>
-          ))}
-        </ul>
-      );
-      return;
-    }
-
-    out.push(
-      <p key={`${keyPrefix}_p_${bIdx}`} class="ve-thread-paragraph">
-        {lines.map((line, lIdx) => (
-          <Fragment key={lIdx}>
-            {lIdx > 0 && <br />}
-            {renderInlineFormatting(line)}
-          </Fragment>
-        ))}
-      </p>
-    );
-  });
-
-  return out;
-}
-
-/** Safely renders plain text, paragraphs, bullet lists, inline code, and fenced code blocks without HTML injection. */
+/** Safely renders Markdown blocks and inline formatting as Preact VNodes without HTML injection. */
 export function FormattedThreadMessage({ text }: { text: string }) {
-  const segments: ComponentChildren[] = [];
-  const codeBlockPattern = /```([^\n`]*)\n([\s\S]*?)```/g;
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-  let segIdx = 0;
-
-  while ((match = codeBlockPattern.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      segments.push(...renderTextSegment(text.slice(lastIndex, match.index), `seg_${segIdx++}`));
-    }
-    const code = match[2].replace(/\n$/, '');
-    segments.push(
-      <pre key={`pre_${segIdx++}`} class="ve-thread-code-block">
-        <code>{code}</code>
-      </pre>
-    );
-    lastIndex = match.index + match[0].length;
-  }
-
-  if (lastIndex < text.length) {
-    segments.push(...renderTextSegment(text.slice(lastIndex), `seg_${segIdx}`));
-  }
-
+  const blocks = renderMarkdownBlocks(text);
   return (
     <div class="ve-thread-msg-body">
-      {segments.length > 0 ? segments : <p class="ve-thread-paragraph">{text}</p>}
+      {blocks.length > 0 ? blocks : <p class="ve-thread-paragraph">{text}</p>}
     </div>
   );
 }

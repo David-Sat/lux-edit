@@ -1,9 +1,14 @@
 import { h } from 'preact';
-import { useState, useEffect, useRef } from 'preact/hooks';
+import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { hasAgentReply, isAnnotationAwaitingAgent } from '@visual-edit/core';
 import { OverlayStateManager } from './state.js';
 import { isAnnotationOnRoute, observeNextDomCommit } from './route-utils.js';
-import { PinRect, locatePinTarget, useAnchoredOverlaySync } from './pin-position.js';
+import {
+  PinRect,
+  computePinTooltipPlacement,
+  locatePinTarget,
+  useAnchoredOverlaySync,
+} from './pin-position.js';
 import { usePinPeekDrag } from './pin-drag.js';
 import { GlassChrome } from './liquid-glass-defs.js';
 import { handleRovingArrowKey } from './keyboard-nav.js';
@@ -84,7 +89,13 @@ export function CommentPins() {
 
   const pinRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const groupRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const activeTooltipRef = useRef<HTMLDivElement | null>(null);
   const suppressFocusTooltipRef = useRef<string | null>(null);
+  const [measuredTooltip, setMeasuredTooltip] = useState<{
+    pinKey: string;
+    width: number;
+    height: number;
+  } | null>(null);
 
   const { activeDragKey, snappingKey, startPinDrag, consumeSuppressedClick } = usePinPeekDrag({
     onDragStart: () => {
@@ -148,6 +159,69 @@ export function CommentPins() {
     if (!hasAnnotations) return;
     return observeNextDomCommit(triggerSync);
   }, [currentPath, hasAnnotations, triggerSync]);
+
+  const activeAnnId = openThreadPinId || editingPinId || hoveredPinId;
+  const activeAnn = activeAnnId
+    ? state.annotations.find((a) => a.id === activeAnnId) ?? null
+    : null;
+  const activePinKeyHint = openThreadPinId
+    ? openThreadPinKey || openThreadPinId
+    : editingPinId
+      ? editingPinId
+      : hoveredPinKey || hoveredPinId;
+  const activeTooltipSig =
+    activeAnn && !activeDragKey
+      ? `${activePinKeyHint ?? ''}:${editingPinId === activeAnn.id}:${openThreadPinId === activeAnn.id}:${activeAnn.thread?.length ?? 0}:${activeAnn.comment.length}:${editingPinId === activeAnn.id ? editText.length : 0}`
+      : '';
+
+  useLayoutEffect(() => {
+    const el = activeTooltipRef.current;
+    if (!activeTooltipSig || !el) {
+      setMeasuredTooltip((prev) => (prev === null ? prev : null));
+      return;
+    }
+
+    const pinKeyAttr = el.getAttribute('data-ve-pin-key') || activePinKeyHint || '';
+    const measureTooltipBox = () => {
+      const target = activeTooltipRef.current;
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      const baseWidth = Math.ceil(target.offsetWidth || rect.width);
+      const baseHeight = Math.ceil(target.offsetHeight || rect.height);
+      if (baseWidth === 0 && baseHeight === 0) return;
+
+      const scrollChild =
+        (target.querySelector('.ve-thread-messages--compact') as HTMLElement | null) ??
+        (target.querySelector('.ve-pin-tooltip-body') as HTMLElement | null);
+      const extraScroll = scrollChild
+        ? Math.max(0, scrollChild.scrollHeight - scrollChild.clientHeight)
+        : Math.max(0, target.scrollHeight - target.clientHeight);
+      const naturalHeight = Math.ceil(baseHeight + extraScroll);
+
+      setMeasuredTooltip((prev) => {
+        if (
+          prev &&
+          prev.pinKey === pinKeyAttr &&
+          Math.abs(prev.width - baseWidth) <= 1 &&
+          Math.abs(prev.height - naturalHeight) <= 1
+        ) {
+          return prev;
+        }
+        return { pinKey: pinKeyAttr, width: baseWidth, height: naturalHeight };
+      });
+    };
+
+    measureTooltipBox();
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measureTooltipBox());
+    ro.observe(el);
+    const messagesEl = el.querySelector('.ve-thread-messages--compact') as HTMLElement | null;
+    if (messagesEl) {
+      ro.observe(messagesEl);
+    }
+    return () => ro.disconnect();
+  }, [activeTooltipSig, activePinKeyHint]);
 
   if (state.annotations.length === 0) {
     needsDocScrollSyncRef.current = false;
@@ -403,23 +477,29 @@ export function CommentPins() {
             ? openThreadPinKey === pinKey || !openThreadPinKey
             : hoveredPinKey === pinKey || (!hoveredPinKey && isEditing));
 
-        const isNearTop = viewportY < (isEditing || isThreadOpen ? 340 : isAnswered ? 300 : 240);
-        const isNearLeft = viewportX < 190;
-        const isNearRight = viewportX > (window.innerWidth || 1000) - 200;
+        const estWidth = isAnswered ? 332 : 280;
+        const estHeight = isThreadOpen ? 380 : isEditing ? 280 : isAnswered ? 320 : 180;
+        const hasMeasured = measuredTooltip?.pinKey === pinKey;
+        const tooltipWidth = hasMeasured ? measuredTooltip.width : estWidth;
+        const tooltipHeight = hasMeasured ? measuredTooltip.height : estHeight;
 
-        const tooltipX = isNearLeft ? x - 23 : isNearRight ? x + 23 : x;
-        const tooltipY = isNearTop ? y + 19 : y - 19;
-        const tooltipTranslateX = isNearLeft ? '0%' : isNearRight ? '-100%' : '-50%';
-        const tooltipTranslateY = isNearTop ? '0%' : '-100%';
+        const placement = computePinTooltipPlacement({
+          x,
+          y,
+          viewportX,
+          viewportY,
+          viewportWidth: window.innerWidth || 1000,
+          viewportHeight: window.innerHeight || 800,
+          tooltipWidth,
+          tooltipHeight,
+        });
 
         const tooltipPositionStyle: Record<string, string | undefined> = {
           position: fixed ? 'fixed' : undefined,
-          left: `${tooltipX}px`,
-          top: `${tooltipY}px`,
-          transform:
-            tooltipTranslateX === '0%' && tooltipTranslateY === '0%'
-              ? 'none'
-              : `translate(${tooltipTranslateX}, ${tooltipTranslateY})`,
+          left: `${placement.left}px`,
+          top: `${placement.top}px`,
+          transform: placement.translateY === '0%' ? 'none' : `translateY(${placement.translateY})`,
+          maxBlockSize: placement.maxHeight !== null ? `${placement.maxHeight}px` : undefined,
         };
         const commentPreview = ann.comment
           ? `: ${ann.comment.slice(0, 60)}${ann.comment.length > 60 ? '…' : ''}`
@@ -654,9 +734,13 @@ export function CommentPins() {
             </div>
             {showTooltip && (
               <div
+                ref={(el) => {
+                  activeTooltipRef.current = el;
+                }}
+                data-ve-pin-key={pinKey}
                 role="dialog"
                 aria-label={`Comment pin ${subLabel}`}
-                class={`ve-pin-tooltip ${isAnswered ? 've-pin-tooltip--thread' : ''} ${isNearTop ? 've-pin-tooltip-below' : 've-pin-tooltip-above'}`}
+                class={`ve-pin-tooltip ${isAnswered ? 've-pin-tooltip--thread' : ''} ${placement.placement === 'below' ? 've-pin-tooltip-below' : 've-pin-tooltip-above'}${placement.maxHeight !== null ? ' ve-pin-tooltip--constrained' : ''}`}
                 style={tooltipPositionStyle}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {

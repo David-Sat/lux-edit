@@ -865,10 +865,12 @@ describe('OverlayStateManager', () => {
       state.revertAll();
       expect(state.annotations.map((a) => a.id)).toEqual([qaId]);
 
-      // Opening Thread Panel clears unread and mutually excludes Review Changes drawer
+      // Opening Thread Panel opens the dock menu, clears unread, and mutually excludes Review Changes drawer
+      state.setDockMenuOpen(false);
       state.setDrawerOpen(true);
       expect(state.isDrawerOpen).toBe(true);
       state.openThreadPanel(qaId);
+      expect(state.isDockMenuOpen).toBe(true);
       expect(state.isDrawerOpen).toBe(false);
       expect(state.isThreadPanelOpen).toBe(true);
       expect(state.getUnreadThreadCount()).toBe(0);

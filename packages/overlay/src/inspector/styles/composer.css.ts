@@ -494,6 +494,12 @@ export const COMPOSER_CSS = `
   pointer-events: auto;
 }
 
+.ve-pin-tooltip--thread .ve-pin-tooltip-header,
+.ve-pin-tooltip--thread .ve-thread-quote-card,
+.ve-pin-tooltip--thread .ve-thread-composer {
+  flex-shrink: 0;
+}
+
 .ve-pin-tooltip--thread .ve-pin-tooltip-header {
   margin-bottom: 0;
 }
@@ -503,6 +509,30 @@ export const COMPOSER_CSS = `
   overflow: visible;
   padding-inline-end: 0;
   gap: 7px;
+}
+
+.ve-pin-tooltip--thread.ve-pin-tooltip--constrained .ve-thread-messages--compact {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: 10px;
+  padding-block: 0;
+  margin-inline: -10px;
+  margin-block: 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+.ve-pin-tooltip:not(.ve-pin-tooltip--thread).ve-pin-tooltip--constrained {
+  display: flex;
+  flex-direction: column;
+}
+
+.ve-pin-tooltip:not(.ve-pin-tooltip--thread).ve-pin-tooltip--constrained .ve-pin-tooltip-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-block-size: 0;
 }
 
 .ve-pin-thread-more-btn {
@@ -533,6 +563,8 @@ export const COMPOSER_CSS = `
 .ve-pin-thread-wrap {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
   gap: 8px;
 }
 `;
