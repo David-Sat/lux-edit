@@ -153,7 +153,8 @@ export class LeaseManager {
       return this.getHookLeaseStatus();
     }
 
-    // PostToolUse: explicitly binds the lease to this harness & sessionId
+    // PostToolUse: supersede any stale Stop hook waiters from earlier turns and explicitly bind the lease
+    this.supersedeHookWaiters('stop_hook');
     this.hookLease = {
       harness: input.harness,
       sessionId: input.sessionId,
@@ -232,6 +233,25 @@ export class LeaseManager {
     return this.hookLease;
   }
 
+  private supersedeHookWaiters(
+    source: 'stop_hook' | 'background_waiter',
+    exceptWaiterId?: string
+  ): void {
+    for (const existing of Array.from(this.hookWaiters)) {
+      if (existing.source !== source) continue;
+      if (exceptWaiterId !== undefined && existing.waiterId === exceptWaiterId) continue;
+      clearTimeout(existing.timer);
+      this.hookWaiters.delete(existing);
+      existing.resolve({
+        batch: null,
+        cursor: this.ctx.getCurrentCursor(),
+        timedOut: false,
+        ended: true,
+        superseded: true,
+      });
+    }
+  }
+
   public waitForFeedback(options?: {
     afterCursor?: number;
     timeoutMs?: number;
@@ -255,25 +275,9 @@ export class LeaseManager {
 
     if (options?.source === 'background_waiter') {
       this.lastBackgroundWaiterPollAt = Date.now();
-      if (options.waiterId) {
-        for (const existing of Array.from(this.hookWaiters)) {
-          if (
-            existing.source === 'background_waiter' &&
-            existing.waiterId &&
-            existing.waiterId !== options.waiterId
-          ) {
-            clearTimeout(existing.timer);
-            this.hookWaiters.delete(existing);
-            existing.resolve({
-              batch: null,
-              cursor: this.ctx.getCurrentCursor(),
-              timedOut: false,
-              ended: true,
-              superseded: true,
-            });
-          }
-        }
-      }
+    }
+    if (options?.waiterId && (options.source === 'background_waiter' || options.source === 'stop_hook')) {
+      this.supersedeHookWaiters(options.source, options.waiterId);
     }
 
     // Check immediately before queuing waiter

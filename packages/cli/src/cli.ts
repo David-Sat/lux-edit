@@ -12,6 +12,7 @@ import { DEFAULT_PORT, checkForUpdates } from '@visual-edit/core';
 import { runUpdate } from './update.js';
 import { runInit, runUninstall } from './init.js';
 import {
+  formatHookEventExit,
   handleHookEvent,
   handleHookWait,
   readStdinJson,
@@ -118,6 +119,7 @@ hookCmd
   .option('--harness <name>', 'Agent harness (antigravity, claude-code, codex, auto)', 'auto')
   .option('--event <name>', 'Hook event name (PostToolUse, PreInvocation, Stop, SessionEnd, Interrupt)', 'Stop')
   .option('--url <serverUrl>', 'Optional explicit lux review server URL')
+  .option('--rewake', 'Use Claude Code asyncRewake protocol (stderr + exit 2 on feedback, silent exit 0 otherwise)', false)
   .action(async (options) => {
     const rawPayload = await readStdinJson();
     const out = await handleHookEvent(rawPayload, {
@@ -125,7 +127,12 @@ hookCmd
       event: options.event as HookEventName,
       serverUrl: options.url,
     });
-    process.stdout.write(JSON.stringify(out) + '\n');
+    const res = formatHookEventExit(out, Boolean(options.rewake));
+    if (res.stdout) process.stdout.write(res.stdout);
+    if (res.stderr) process.stderr.write(res.stderr);
+    if (res.exitCode !== 0) {
+      process.exitCode = res.exitCode;
+    }
   });
 
 hookCmd

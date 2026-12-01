@@ -228,6 +228,48 @@ describe('EventStore: Cursors, Live/Batch Mode, Variants, Hooks, and Stale Guard
     expect(res1.batch).toBeNull();
   });
 
+  it('supersedes older stop_hook waiters when a newer stop_hook waiter or PostToolUse event arrives', async () => {
+    const cursor = store.getLatestCursor();
+    const stop1Promise = store.waitForFeedback({
+      afterCursor: cursor,
+      timeoutMs: 5000,
+      waiterId: 'stop_1',
+      source: 'stop_hook',
+    });
+
+    setTimeout(() => {
+      void store.waitForFeedback({
+        afterCursor: cursor,
+        timeoutMs: 200,
+        waiterId: 'stop_2',
+        source: 'stop_hook',
+      });
+    }, 20);
+
+    const stop1Res = await stop1Promise;
+    expect(stop1Res.superseded).toBe(true);
+    expect(stop1Res.batch).toBeNull();
+
+    const stop3Promise = store.waitForFeedback({
+      afterCursor: cursor,
+      timeoutMs: 5000,
+      waiterId: 'stop_3',
+      source: 'stop_hook',
+    });
+
+    setTimeout(() => {
+      store.registerHookEvent({
+        harness: 'claude-code',
+        sessionId: 'claude_session_1',
+        event: 'PostToolUse',
+      });
+    }, 20);
+
+    const stop3Res = await stop3Promise;
+    expect(stop3Res.superseded).toBe(true);
+    expect(stop3Res.batch).toBeNull();
+  });
+
   it('does not inflate cursors or overwrite in_progress on repeated identical live SYNC_SESSION saves', () => {
     store.setReviewMode('live');
     const firstSaved = store.saveBatch(
