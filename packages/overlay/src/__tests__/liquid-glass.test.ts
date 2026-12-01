@@ -262,6 +262,14 @@ describe('OverlayStateManager liquid glass state', () => {
       )?.[0] ?? '';
     expect(pinSurfaceRule).not.toBe('');
     expect(pinSurfaceRule).not.toContain('radial-gradient');
+    const pinHoverRule =
+      LIQUID_GLASS_CSS.match(
+        /\.ve-root\.ve-glass-liquid \.ve-pin:hover,\s*\.ve-root\.ve-glass-liquid \.ve-pin\.ve-pin-multi:hover\s*\{[\s\S]*?\}/
+      )?.[0] ?? '';
+    expect(pinHoverRule).toContain('scale(1.07)');
+    expect(LIQUID_GLASS_CSS).toMatch(/\.ve-root\.ve-glass-liquid\s+\.ve-pin:active\s*\{[^}]*scale\(0\.95\)/);
+    expect(LIQUID_GLASS_CSS).not.toContain('inset-block-end: 34px');
+    expect(LIQUID_GLASS_CSS).not.toContain('inset-block-start: 34px');
     expect(LIQUID_GLASS_CSS).toContain('@keyframes veLiquidTapGlow');
     expect(LIQUID_GLASS_CSS).toContain('@keyframes veLiquidSheenSweep');
     expect(LIQUID_GLASS_CSS).toContain('var(--ve-rim-angle, 135deg)');
@@ -605,6 +613,49 @@ describe('liquid-glass performance optimizations', () => {
       OverlayStateManager.resetInstance();
       OverlayStateManager.setWorkbenchMode(false);
     }
+  });
+
+  it('useLiquidGlassMotion ignores pointerdown inside pin tooltips so clicking comments does not pulse the ancestor pin', async () => {
+    hostEl = document.createElement('div');
+    shadowRoot = hostEl.attachShadow({ mode: 'open' });
+    document.body.appendChild(hostEl);
+
+    function PinPulseHarness() {
+      useLiquidGlassMotion(shadowRoot, true);
+      return h(
+        'div',
+        { class: 've-pin', role: 'button' },
+        h('span', { class: 've-pin-label' }, '1'),
+        h(
+          'div',
+          { class: 've-pin-tooltip', role: 'dialog' },
+          h('div', { class: 've-pin-tooltip-body' }, 'Edit comment')
+        )
+      );
+    }
+
+    await act(() => {
+      render(h(PinPulseHarness, {}), shadowRoot!);
+    });
+
+    const pin = shadowRoot!.querySelector('.ve-pin') as HTMLElement;
+    const tooltipBody = shadowRoot!.querySelector('.ve-pin-tooltip-body') as HTMLElement;
+    expect(pin).not.toBeNull();
+    expect(tooltipBody).not.toBeNull();
+
+    await act(() => {
+      tooltipBody.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, clientX: 50, clientY: 50 })
+      );
+    });
+    expect(pin.dataset.vePulse).toBeUndefined();
+
+    await act(() => {
+      pin.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, clientX: 15, clientY: 15 })
+      );
+    });
+    expect(pin.dataset.vePulse).toBe('true');
   });
 
   it('SVG optical backdrop-filter rules are at least as specific as earlier fallback blur rules for every surface', () => {
