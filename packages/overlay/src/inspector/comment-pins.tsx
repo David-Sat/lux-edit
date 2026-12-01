@@ -79,6 +79,7 @@ export function CommentPins() {
   });
 
   const pinRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const groupRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const suppressFocusTooltipRef = useRef<string | null>(null);
 
   const { activeDragKey, snappingKey, startPinDrag, consumeSuppressedClick } = usePinPeekDrag({
@@ -386,10 +387,19 @@ export function CommentPins() {
         const isNearLeft = viewportX < 190;
         const isNearRight = viewportX > (window.innerWidth || 1000) - 200;
 
-        const tooltipPositionStyle: Record<string, string> = {
-          left: isNearLeft ? '-8px' : isNearRight ? 'auto' : '50%',
-          right: isNearRight ? '-8px' : 'auto',
-          transform: isNearLeft || isNearRight ? 'none' : 'translateX(-50%)',
+        const tooltipX = isNearLeft ? x - 23 : isNearRight ? x + 23 : x;
+        const tooltipY = isNearTop ? y + 19 : y - 19;
+        const tooltipTranslateX = isNearLeft ? '0%' : isNearRight ? '-100%' : '-50%';
+        const tooltipTranslateY = isNearTop ? '0%' : '-100%';
+
+        const tooltipPositionStyle: Record<string, string | undefined> = {
+          position: fixed ? 'fixed' : undefined,
+          left: `${tooltipX}px`,
+          top: `${tooltipY}px`,
+          transform:
+            tooltipTranslateX === '0%' && tooltipTranslateY === '0%'
+              ? 'none'
+              : `translate(${tooltipTranslateX}, ${tooltipTranslateY})`,
         };
         const commentPreview = ann.comment
           ? `: ${ann.comment.slice(0, 60)}${ann.comment.length > 60 ? '…' : ''}`
@@ -409,46 +419,29 @@ export function CommentPins() {
           pinRefs.current[pinKey]?.focus({ preventScroll: true });
         };
 
+        const handleHoverEnter = () => {
+          if (!activeDragKey && !editingPinId) {
+            setHoveredPinId(ann.id);
+            setHoveredPinKey(pinKey);
+          }
+        };
+
+        const handleHoverLeave = () => {
+          if (!activeDragKey && !editingPinId) {
+            setHoveredPinId((prev) => (prev === ann.id ? null : prev));
+            setHoveredPinKey((prev) => (prev === pinKey ? null : prev));
+          }
+        };
+
         return (
           <div
             key={pinKey}
             ref={(el) => {
-              pinRefs.current[pinKey] = el;
+              groupRefs.current[pinKey] = el;
             }}
-            role="button"
-            tabIndex={0}
-            aria-expanded={showTooltip}
-            aria-label={pinAriaLabel}
-            class={[
-              've-pin',
-              isMulti ? 've-pin-multi' : '',
-              isDragging ? 've-dragging' : '',
-              isSnapping ? 've-snapping' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            style={{
-              position: fixed ? 'fixed' : undefined,
-              left: `${x}px`,
-              top: `${y}px`,
-            }}
-            onPointerDown={(e) => {
-              startPinDrag(e, {
-                pinKey,
-                pinEl: e.currentTarget as HTMLElement,
-              });
-            }}
-            onFocus={(e) => {
-              if (e.target !== e.currentTarget) return;
-              if (suppressFocusTooltipRef.current === pinKey) {
-                suppressFocusTooltipRef.current = null;
-                return;
-              }
-              if (!activeDragKey && !editingPinId) {
-                setHoveredPinId(ann.id);
-                setHoveredPinKey(pinKey);
-              }
-            }}
+            class="ve-pin-group"
+            onMouseEnter={handleHoverEnter}
+            onMouseLeave={handleHoverLeave}
             onBlur={(e) => {
               const nextFocused = e.relatedTarget as Node | null;
               if (nextFocused && e.currentTarget.contains(nextFocused)) {
@@ -459,14 +452,106 @@ export function CommentPins() {
                 setHoveredPinKey((prev) => (prev === pinKey ? null : prev));
               }
             }}
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget) return;
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
+          >
+            <div
+              ref={(el) => {
+                pinRefs.current[pinKey] = el;
+              }}
+              role="button"
+              tabIndex={0}
+              aria-expanded={showTooltip}
+              aria-label={pinAriaLabel}
+              class={[
+                've-pin',
+                isMulti ? 've-pin-multi' : '',
+                isDragging ? 've-dragging' : '',
+                isSnapping ? 've-snapping' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              style={{
+                position: fixed ? 'fixed' : undefined,
+                left: `${x}px`,
+                top: `${y}px`,
+              }}
+              onPointerDown={(e) => {
+                startPinDrag(e, {
+                  pinKey,
+                  pinEl: e.currentTarget as HTMLElement,
+                });
+              }}
+              onFocus={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (suppressFocusTooltipRef.current === pinKey) {
+                  suppressFocusTooltipRef.current = null;
+                  return;
+                }
+                if (!activeDragKey && !editingPinId) {
+                  setHoveredPinId(ann.id);
+                  setHoveredPinKey(pinKey);
+                }
+              }}
+              onBlur={(e) => {
+                const nextFocused = e.relatedTarget as Node | null;
+                if (nextFocused && groupRefs.current[pinKey]?.contains(nextFocused)) {
+                  return;
+                }
+                if (!activeDragKey && !editingPinId) {
+                  setHoveredPinId((prev) => (prev === ann.id ? null : prev));
+                  setHoveredPinKey((prev) => (prev === pinKey ? null : prev));
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (editingPinId === ann.id) {
+                    state.updateAnnotation(ann.id, editText);
+                    setEditingPinId(null);
+                  } else {
+                    if (editingPinId) {
+                      state.updateAnnotation(editingPinId, editText);
+                    }
+                    setHoveredPinId(ann.id);
+                    setHoveredPinKey(pinKey);
+                    setEditingPinId(ann.id);
+                    setEditText(ann.comment);
+                  }
+                  return;
+                }
+                if (e.key === 'Escape') {
+                  if (isHovered || isEditing) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    closeTooltipAndRestorePinFocus(false);
+                  }
+                  return;
+                }
+                const pins = anchorRef.current
+                  ? (Array.from(anchorRef.current.querySelectorAll('.ve-pin')) as HTMLElement[])
+                  : [];
+                handleRovingArrowKey(e, pins, {
+                  orientation: 'both',
+                  loop: true,
+                  currentEl: e.currentTarget as HTMLElement,
+                  onFocusChange: (nextEl) => {
+                    nextEl.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+                  },
+                });
+              }}
+              onMouseEnter={handleHoverEnter}
+              onClick={(e) => {
                 e.stopPropagation();
+                if (consumeSuppressedClick(pinKey)) {
+                  e.preventDefault();
+                  return;
+                }
                 if (editingPinId === ann.id) {
                   state.updateAnnotation(ann.id, editText);
                   setEditingPinId(null);
+                  setHoveredPinId(null);
+                  setHoveredPinKey(null);
                 } else {
                   if (editingPinId) {
                     state.updateAnnotation(editingPinId, editText);
@@ -476,75 +561,22 @@ export function CommentPins() {
                   setEditingPinId(ann.id);
                   setEditText(ann.comment);
                 }
-                return;
-              }
-              if (e.key === 'Escape') {
-                if (isHovered || isEditing) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  closeTooltipAndRestorePinFocus(false);
-                }
-                return;
-              }
-              const pins = anchorRef.current
-                ? (Array.from(anchorRef.current.querySelectorAll('.ve-pin')) as HTMLElement[])
-                : [];
-              handleRovingArrowKey(e, pins, {
-                orientation: 'both',
-                loop: true,
-                currentEl: e.currentTarget as HTMLElement,
-                onFocusChange: (nextEl) => {
-                  nextEl.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-                },
-              });
-            }}
-            onMouseEnter={() => {
-              if (!activeDragKey && !editingPinId) {
-                setHoveredPinId(ann.id);
-                setHoveredPinKey(pinKey);
-              }
-            }}
-            onMouseLeave={() => {
-              if (!activeDragKey && !editingPinId) {
-                setHoveredPinId(null);
-                setHoveredPinKey(null);
-              }
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (consumeSuppressedClick(pinKey)) {
-                e.preventDefault();
-                return;
-              }
-              if (editingPinId === ann.id) {
-                state.updateAnnotation(ann.id, editText);
-                setEditingPinId(null);
-                setHoveredPinId(null);
-                setHoveredPinKey(null);
-              } else {
-                if (editingPinId) {
-                  state.updateAnnotation(editingPinId, editText);
-                }
-                setHoveredPinId(ann.id);
-                setHoveredPinKey(pinKey);
-                setEditingPinId(ann.id);
-                setEditText(ann.comment);
-              }
-            }}
-            onMouseDown={(e) => {
-              e.stopPropagation();
-            }}
-          >
-            <GlassChrome />
-            <span class="ve-pin-label">{subLabel}</span>
-            {isMulti && (
-              <span class="ve-pin-link-badge" title={`Linked to ${multiTotal} elements`} aria-hidden="true">
-                <svg width="7" height="7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                </svg>
-              </span>
-            )}
+              }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+              }}
+            >
+              <GlassChrome />
+              <span class="ve-pin-label">{subLabel}</span>
+              {isMulti && (
+                <span class="ve-pin-link-badge" title={`Linked to ${multiTotal} elements`} aria-hidden="true">
+                  <svg width="7" height="7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                  </svg>
+                </span>
+              )}
+            </div>
             {showTooltip && (
               <div
                 role="dialog"
