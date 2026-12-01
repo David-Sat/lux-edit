@@ -619,14 +619,6 @@ export const LIQUID_GLASS_COMPONENTS_CSS = `
     0 2px 6px rgba(15, 23, 42, 0.35);
 }
 
-.ve-root.ve-glass-liquid .ve-pin-tooltip.ve-pin-tooltip-above {
-  inset-block-end: 34px;
-}
-
-.ve-root.ve-glass-liquid .ve-pin-tooltip.ve-pin-tooltip-below {
-  inset-block-start: 34px;
-}
-
 /* Voice Target Pins & Tooltip — Translucent Liquid Ruby Capsules */
 .ve-root.ve-glass-liquid .ve-voice-pin {
   position: absolute;

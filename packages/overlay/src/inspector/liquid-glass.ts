@@ -798,6 +798,12 @@ export function useLiquidGlassMotion(
       const target = e.target as HTMLElement | null;
       const control = target?.closest?.(INTERACTIVE_GLASS_SELECTOR) as HTMLElement | null;
       if (!control) return;
+      if (
+        (control.classList.contains('ve-pin') || control.classList.contains('ve-voice-pin')) &&
+        target?.closest?.('.ve-pin-tooltip, .ve-voice-pin-tooltip')
+      ) {
+        return;
+      }
 
       const rect = control.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
