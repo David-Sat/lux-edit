@@ -73,6 +73,15 @@ export interface VoiceSection {
   cursor?: number;
 }
 
+export interface CommentThreadMessage {
+  id: string;
+  author: 'user' | 'agent';
+  agentId?: string;
+  message: string;
+  timestamp: number;
+  cursor?: number;
+}
+
 export interface CommentAnnotation {
   id: string;
   timestamp: number;
@@ -91,6 +100,9 @@ export interface CommentAnnotation {
   voiceSections?: VoiceSection[];
   targetHash?: string;
   cursor?: number;
+  thread?: CommentThreadMessage[];
+  hasUnreadReply?: boolean;
+  answeredAt?: number;
 }
 
 export interface DockPosition {
@@ -317,6 +329,11 @@ export interface WebSocketMessage {
     | 'REVERT_VARIANT_DECISION'
     | 'DELETE_VARIANT_DECISION'
     | 'DISMISS_VARIANT'
+    | 'SYNC_THREADS'
+    | 'COMMENT_REPLY'
+    | 'COMMENT_FOLLOW_UP'
+    | 'RESOLVE_COMMENT'
+    | 'COMMENT_RESOLVED'
     | 'END_LIVE_REVIEW'
     | 'RELOAD_PAGE'
     | 'PING'

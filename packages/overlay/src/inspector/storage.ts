@@ -9,6 +9,7 @@ import {
   VerificationTarget,
   VisualEditBatch,
   VoiceReviewWalkthrough,
+  hasAgentReply,
 } from '@visual-edit/core';
 import { mergeHotkeys, OverlayHotkeys } from './hotkeys.js';
 
@@ -18,6 +19,7 @@ export interface LoadedPersistedState {
   sessionStatus?: SessionStatus;
   mutations?: MutationRecord[];
   annotations?: CommentAnnotation[];
+  threads?: CommentAnnotation[];
   voiceReviews?: VoiceReviewWalkthrough[];
   variantDecisions?: VariantDecision[];
   userPrompt?: string;
@@ -76,6 +78,10 @@ function safeRemoveStorage(area: 'local' | 'session', key: string): void {
 
 export function getScopedDraftKey(): string {
   return `${STORAGE_KEYS.DRAFT_PREFIX}${getLuxAppId() || 'default'}`;
+}
+
+export function getScopedThreadsKey(): string {
+  return `${STORAGE_KEYS.THREADS_PREFIX}${getLuxAppId() || 'default'}`;
 }
 
 export function loadPersistedState(): LoadedPersistedState {
@@ -169,6 +175,20 @@ export function loadPersistedState(): LoadedPersistedState {
     result.dismissedUpdateVersion = dismissedUpdate;
   }
 
+  try {
+    const savedThreads = safeGetStorage('local', getScopedThreadsKey());
+    if (savedThreads) {
+      const parsedThreads = JSON.parse(savedThreads) as unknown;
+      if (Array.isArray(parsedThreads)) {
+        result.threads = parsedThreads.filter(
+          (t): t is CommentAnnotation => Boolean(t && typeof t === 'object' && (t as CommentAnnotation).id && hasAgentReply(t as CommentAnnotation))
+        );
+      }
+    }
+  } catch (err) {
+    console.debug('[lux] Failed to parse persisted comment threads:', err);
+  }
+
   return result;
 }
 
@@ -208,6 +228,20 @@ export function clearHotkeys(): void {
 
 export function saveDismissedUpdateVersion(version: string): void {
   safeSetStorage('local', STORAGE_KEYS.DISMISSED_UPDATE_VERSION, version);
+}
+
+export function savePersistedThreads(threads: CommentAnnotation[]): void {
+  const active = threads.filter((t) => hasAgentReply(t));
+  const key = getScopedThreadsKey();
+  if (active.length === 0) {
+    safeRemoveStorage('local', key);
+  } else {
+    safeSetStorage('local', key, JSON.stringify(active));
+  }
+}
+
+export function clearPersistedThreads(): void {
+  safeRemoveStorage('local', getScopedThreadsKey());
 }
 
 export function saveComposerDraft(text: string): void {

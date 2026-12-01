@@ -205,12 +205,34 @@ export const LIQUID_GLASS_BASE_CSS = `
 .ve-root.ve-glass-liquid .ve-drawer,
 .ve-root.ve-glass-liquid .ve-comment-popover,
 .ve-root.ve-glass-liquid .ve-variant-switcher-bar,
-.ve-root.ve-glass-liquid .ve-pin-tooltip,
+.ve-root.ve-glass-liquid .ve-pin-tooltip:not(.ve-pin-tooltip--thread),
 .ve-root.ve-glass-liquid .ve-voice-pin-tooltip,
 .ve-root.ve-glass-liquid .ve-update-popover {
   background: transparent;
   border-color: transparent;
   box-shadow: var(--ve-glass-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.ve-root.ve-glass-liquid .ve-thread-msg--floating,
+.ve-root.ve-glass-liquid .ve-thread-list-item,
+.ve-root.ve-glass-liquid .ve-thread-input-shell,
+.ve-root.ve-glass-liquid .ve-thread-header-pill,
+.ve-root.ve-glass-liquid .ve-thread-pin-btn,
+.ve-root.ve-glass-liquid .ve-thread-empty-card,
+.ve-root.ve-glass-liquid .ve-thread-quote-card,
+.ve-root.ve-glass-liquid .ve-thread-screenshot-card,
+.ve-root.ve-glass-liquid .ve-pin-thread-more-btn {
+  background: transparent;
+  border-color: transparent;
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.24),
+    inset 0 0 6px 1px rgba(8, 14, 26, 0.2),
+    inset 0 1.5px 2.5px 0 rgba(255, 255, 255, calc(0.68 * var(--ve-lg-spec, 0.78))),
+    inset 0 -1.5px 2.5px 0 rgba(255, 255, 255, calc(0.32 * var(--ve-lg-spec, 0.78))),
+    0 12px 30px -6px rgba(0, 0, 0, 0.34),
+    0 3px 10px -2px rgba(0, 0, 0, 0.2);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -246,27 +268,33 @@ export const LIQUID_GLASS_BASE_CSS = `
   animation: veLiquidOrbSettle 0.2s var(--ve-ease-liquid);
 }
 
-.ve-root.ve-glass-liquid .ve-drawer {
+.ve-root.ve-glass-liquid .ve-drawer,
+.ve-root.ve-glass-liquid .ve-thread-drawer {
   animation: veLiquidSlideUp 0.22s var(--ve-ease-liquid);
 }
 
-.ve-root.ve-glass-liquid.ve-dock-right.ve-dock-bottom .ve-drawer {
+.ve-root.ve-glass-liquid.ve-dock-right.ve-dock-bottom .ve-drawer,
+.ve-root.ve-glass-liquid.ve-dock-right.ve-dock-bottom .ve-thread-drawer {
   transform-origin: bottom right;
 }
 
-.ve-root.ve-glass-liquid.ve-dock-left.ve-dock-bottom .ve-drawer {
+.ve-root.ve-glass-liquid.ve-dock-left.ve-dock-bottom .ve-drawer,
+.ve-root.ve-glass-liquid.ve-dock-left.ve-dock-bottom .ve-thread-drawer {
   transform-origin: bottom left;
 }
 
-.ve-root.ve-glass-liquid.ve-dock-top .ve-drawer {
+.ve-root.ve-glass-liquid.ve-dock-top .ve-drawer,
+.ve-root.ve-glass-liquid.ve-dock-top .ve-thread-drawer {
   animation: veLiquidSlideDown 0.22s var(--ve-ease-liquid);
 }
 
-.ve-root.ve-glass-liquid.ve-dock-right.ve-dock-top .ve-drawer {
+.ve-root.ve-glass-liquid.ve-dock-right.ve-dock-top .ve-drawer,
+.ve-root.ve-glass-liquid.ve-dock-right.ve-dock-top .ve-thread-drawer {
   transform-origin: top right;
 }
 
-.ve-root.ve-glass-liquid.ve-dock-left.ve-dock-top .ve-drawer {
+.ve-root.ve-glass-liquid.ve-dock-left.ve-dock-top .ve-drawer,
+.ve-root.ve-glass-liquid.ve-dock-left.ve-dock-top .ve-thread-drawer {
   transform-origin: top left;
 }
 
@@ -306,7 +334,7 @@ export const LIQUID_GLASS_BASE_CSS = `
 .ve-root.ve-glass-liquid .ve-toolbar > .ve-glass-surface::after,
 .ve-root.ve-glass-liquid .ve-comment-popover > .ve-glass-surface::after,
 .ve-root.ve-glass-liquid .ve-variant-switcher-bar > .ve-glass-surface::after,
-.ve-root.ve-glass-liquid .ve-pin-tooltip > .ve-glass-surface::after {
+.ve-root.ve-glass-liquid .ve-pin-tooltip:not(.ve-pin-tooltip--thread) > .ve-glass-surface::after {
   content: '';
   position: absolute;
   inset-block: -40%;
@@ -334,6 +362,65 @@ export const LIQUID_GLASS_BASE_CSS = `
   -webkit-backdrop-filter: var(--ve-glass-backdrop);
 }
 
+/* Free-floating Q&A islands: dark smoked-glass fills for crisp legibility */
+.ve-root.ve-glass-liquid .ve-thread-msg--floating > .ve-glass-surface,
+.ve-root.ve-glass-liquid .ve-thread-list-item > .ve-glass-surface,
+.ve-root.ve-glass-liquid .ve-thread-input-shell > .ve-glass-surface,
+.ve-root.ve-glass-liquid .ve-thread-header-pill > .ve-glass-surface,
+.ve-root.ve-glass-liquid .ve-thread-pin-btn > .ve-glass-surface,
+.ve-root.ve-glass-liquid .ve-thread-empty-card > .ve-glass-surface,
+.ve-root.ve-glass-liquid .ve-thread-quote-card > .ve-glass-surface,
+.ve-root.ve-glass-liquid .ve-thread-screenshot-card > .ve-glass-surface,
+.ve-root.ve-glass-liquid .ve-pin-thread-more-btn > .ve-glass-surface {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.12) 0%,
+      rgba(255, 255, 255, 0.01) 42%,
+      rgba(255, 255, 255, 0.05) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(12, 18, 32, calc(0.48 + var(--ve-lg-tint, 0.35) * 0.48)) 0%,
+      rgba(8, 12, 24, calc(0.56 + var(--ve-lg-tint, 0.35) * 0.48)) 100%
+    );
+  backdrop-filter: var(--ve-glass-backdrop);
+  -webkit-backdrop-filter: var(--ve-glass-backdrop);
+}
+
+.ve-root.ve-glass-liquid .ve-thread-msg--floating.ve-thread-msg--user > .ve-glass-surface {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.16) 0%,
+      rgba(255, 255, 255, 0.02) 42%,
+      rgba(255, 255, 255, 0.07) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(22, 30, 46, calc(0.46 + var(--ve-lg-tint, 0.35) * 0.48)) 0%,
+      rgba(14, 20, 34, calc(0.54 + var(--ve-lg-tint, 0.35) * 0.48)) 100%
+    );
+}
+
+.ve-root.ve-glass-liquid .ve-thread-list-item:hover > .ve-glass-surface,
+.ve-root.ve-glass-liquid .ve-thread-pin-btn:hover > .ve-glass-surface,
+.ve-root.ve-glass-liquid .ve-thread-input-shell:focus-within > .ve-glass-surface,
+.ve-root.ve-glass-liquid .ve-pin-thread-more-btn:hover > .ve-glass-surface {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.18) 0%,
+      rgba(255, 255, 255, 0.03) 44%,
+      rgba(255, 255, 255, 0.08) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(14, 21, 36, calc(0.54 + var(--ve-lg-tint, 0.35) * 0.48)) 0%,
+      rgba(9, 14, 26, calc(0.62 + var(--ve-lg-tint, 0.35) * 0.48)) 100%
+    );
+}
+
 /* Keep all direct panel/pin content children stacked cleanly above .ve-glass-surface (z=0) and .ve-glass-bevel (z=1) */
 .ve-root.ve-glass-liquid .ve-drawer-autosave-bar {
   position: relative;
@@ -352,6 +439,7 @@ export const LIQUID_GLASS_BASE_CSS = `
 .ve-root.ve-glass-liquid .ve-pin-tooltip-quote,
 .ve-root.ve-glass-liquid .ve-pin-tooltip-body,
 .ve-root.ve-glass-liquid .ve-pin-edit-stack,
+.ve-root.ve-glass-liquid .ve-pin-thread-wrap,
 .ve-root.ve-glass-liquid .ve-update-popover-header,
 .ve-root.ve-glass-liquid .ve-update-popover-body,
 .ve-root.ve-glass-liquid .ve-update-popover-actions,
@@ -429,11 +517,20 @@ export const LIQUID_GLASS_BASE_CSS = `
 .ve-root.ve-glass-liquid .ve-comment-popover::before,
 .ve-root.ve-glass-liquid .ve-drawer::before,
 .ve-root.ve-glass-liquid .ve-variant-switcher-bar::before,
-.ve-root.ve-glass-liquid .ve-pin-tooltip::before,
+.ve-root.ve-glass-liquid .ve-pin-tooltip:not(.ve-pin-tooltip--thread)::before,
 .ve-root.ve-glass-liquid .ve-voice-pin::before,
 .ve-root.ve-glass-liquid .ve-voice-pin-tooltip::before,
 .ve-root.ve-glass-liquid .ve-update-popover::before,
-.ve-root.ve-glass-liquid .ve-badge::before {
+.ve-root.ve-glass-liquid .ve-badge::before,
+.ve-root.ve-glass-liquid .ve-thread-msg--floating::before,
+.ve-root.ve-glass-liquid .ve-thread-list-item::before,
+.ve-root.ve-glass-liquid .ve-thread-input-shell::before,
+.ve-root.ve-glass-liquid .ve-thread-header-pill::before,
+.ve-root.ve-glass-liquid .ve-thread-pin-btn::before,
+.ve-root.ve-glass-liquid .ve-thread-empty-card::before,
+.ve-root.ve-glass-liquid .ve-thread-quote-card::before,
+.ve-root.ve-glass-liquid .ve-thread-screenshot-card::before,
+.ve-root.ve-glass-liquid .ve-pin-thread-more-btn::before {
   content: '';
   position: absolute;
   inset: -1px;
@@ -468,6 +565,19 @@ export const LIQUID_GLASS_BASE_CSS = `
 .ve-root.ve-glass-liquid .ve-dock-focus-pill::before {
   inset: 0;
   padding: 1.65px;
+}
+
+.ve-root.ve-glass-liquid .ve-thread-msg--floating::before,
+.ve-root.ve-glass-liquid .ve-thread-list-item::before,
+.ve-root.ve-glass-liquid .ve-thread-input-shell::before,
+.ve-root.ve-glass-liquid .ve-thread-header-pill::before,
+.ve-root.ve-glass-liquid .ve-thread-pin-btn::before,
+.ve-root.ve-glass-liquid .ve-thread-empty-card::before,
+.ve-root.ve-glass-liquid .ve-thread-quote-card::before,
+.ve-root.ve-glass-liquid .ve-thread-screenshot-card::before,
+.ve-root.ve-glass-liquid .ve-pin-thread-more-btn::before {
+  inset: -0.5px;
+  padding: 1.4px;
 }
 
 `;

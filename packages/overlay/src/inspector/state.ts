@@ -1,6 +1,7 @@
 import {
   AgentReply,
   CommentAnnotation,
+  CommentThreadMessage,
   MutationRecord,
   SessionStatus,
   VisualEditBatch,
@@ -13,6 +14,9 @@ import {
   ElementVariantSet,
   VariantDecision,
   VerificationTarget,
+  getLatestAgentMessage,
+  hasAgentReply,
+  isAnnotationAwaitingAgent,
 } from '@visual-edit/core';
 import { VoiceRecorder } from './voice-recorder.js';
 import { getRouteFromLocation, normalizeRoute } from './route-utils.js';
@@ -43,6 +47,7 @@ import {
   saveDockPosition,
   saveHotkeys,
   savePersistedDraft,
+  savePersistedThreads,
   saveReviewMode,
 } from './storage.js';
 import { StatusChangePayload, WsSyncClient } from './ws-sync.js';
@@ -71,7 +76,7 @@ const BASE_PATH_PREFIX = (() => {
   }
 })();
 
-export type ActiveTool = 'none' | 'edit' | 'comment' | 'voice' | 'screenshot';
+export type ActiveTool = 'none' | 'edit' | 'comment' | 'voice';
 
 export class OverlayStateManager {
   private static instance?: OverlayStateManager;
@@ -89,6 +94,8 @@ export class OverlayStateManager {
   public activeTool: ActiveTool = 'none';
   public isDockMenuOpen = false;
   public isDrawerOpen = false;
+  public isThreadPanelOpen = false;
+  public activeThreadId: string | null = null;
   public isShortcutsPanelOpen = false;
   public glassMode: GlassMaterialMode = 'svg-refract';
   public glassTuning: LiquidGlassTuning = { ...DEFAULT_LIQUID_GLASS_TUNING };
@@ -195,6 +202,9 @@ export class OverlayStateManager {
         }
         this.notify();
       },
+      onSyncThreads: (threads) => this.handleSyncThreads(threads),
+      onCommentReply: (payload) => this.handleCommentReply(payload),
+      onCommentResolved: (payload) => this.handleCommentResolved(payload.annotationId),
       onReloadPage: (payload) => {
         if (Array.isArray(payload?.verificationTargets) && payload.verificationTargets.length > 0) {
           persistVerificationTargets(payload.verificationTargets);
@@ -358,7 +368,7 @@ export class OverlayStateManager {
     }
     if (payload.status === 'implemented' || payload.status === 'resolved') {
       this.mutations = [];
-      this.annotations = [];
+      this.annotations = this.annotations.filter((a) => hasAgentReply(a));
       this.voiceReviews = [];
       this.activeVoicePins = [];
       this.variantDecisions = [];
@@ -397,11 +407,125 @@ export class OverlayStateManager {
   private hasPendingFeedback(): boolean {
     return (
       this.mutations.length > 0 ||
-      this.annotations.length > 0 ||
+      this.getPendingAnnotations().length > 0 ||
       this.voiceReviews.length > 0 ||
       this.variantDecisions.length > 0 ||
       this.userPrompt.trim().length > 0
     );
+  }
+
+  public getPendingAnnotations(): CommentAnnotation[] {
+    return this.annotations.filter((a) => isAnnotationAwaitingAgent(a));
+  }
+
+  public getActiveThreads(): CommentAnnotation[] {
+    return this.annotations.filter((a) => hasAgentReply(a));
+  }
+
+  public getUnreadThreadCount(): number {
+    return this.annotations.filter((a) => hasAgentReply(a) && a.hasUnreadReply).length;
+  }
+
+  private handleSyncThreads(serverThreads: CommentAnnotation[]): void {
+    const existingById = new Map(this.annotations.map((a) => [a.id, a]));
+    const serverById = new Map(serverThreads.filter((t) => t?.id).map((t) => [t.id, t]));
+    const merged: CommentAnnotation[] = [];
+    const handledIds = new Set<string>();
+
+    for (const local of this.annotations) {
+      const server = serverById.get(local.id);
+      if (server) {
+        handledIds.add(local.id);
+        merged.push(this.mergeSyncedThread(local, server));
+      } else if (!hasAgentReply(local) || isAnnotationAwaitingAgent(local)) {
+        handledIds.add(local.id);
+        merged.push(local);
+      }
+    }
+
+    for (const server of serverThreads) {
+      if (!server?.id || handledIds.has(server.id)) continue;
+      const local = existingById.get(server.id);
+      merged.push(this.mergeSyncedThread(local, server));
+    }
+
+    this.annotations = merged;
+    if (this.activeThreadId && !merged.some((a) => a.id === this.activeThreadId && hasAgentReply(a))) {
+      const remaining = this.getActiveThreads();
+      this.activeThreadId = remaining.length === 1 ? remaining[0].id : null;
+      if (remaining.length === 0) {
+        this.isThreadPanelOpen = false;
+      }
+    }
+    this.notify({ skipSync: true });
+  }
+
+  private mergeSyncedThread(
+    local: CommentAnnotation | undefined,
+    server: CommentAnnotation
+  ): CommentAnnotation {
+    const serverMsgs = server.thread || [];
+    const seenIds = new Set(serverMsgs.map((m) => m.id));
+    const unsentLocalMsgs = (local?.thread || []).filter((m) => !seenIds.has(m.id));
+    const combinedThread = [...serverMsgs, ...unsentLocalMsgs];
+    const localLatestAgentId = getLatestAgentMessage(local)?.id;
+    const serverLatestAgentId = getLatestAgentMessage(server)?.id;
+    const isViewing = this.isThreadPanelOpen && this.activeThreadId === server.id;
+    const latestIsAgent = combinedThread.length > 0 && combinedThread[combinedThread.length - 1].author === 'agent';
+
+    let hasUnreadReply = false;
+    if (latestIsAgent && !isViewing) {
+      hasUnreadReply =
+        local && localLatestAgentId && localLatestAgentId === serverLatestAgentId
+          ? Boolean(local.hasUnreadReply)
+          : (server.hasUnreadReply ?? true);
+    }
+
+    return {
+      ...server,
+      thread: combinedThread,
+      hasUnreadReply,
+    };
+  }
+
+  private handleCommentReply(payload: {
+    annotation: CommentAnnotation;
+    reply?: CommentThreadMessage;
+  }): void {
+    const incoming = payload.annotation;
+    const isViewing = this.isThreadPanelOpen && this.activeThreadId === incoming.id;
+    const idx = this.annotations.findIndex((a) => a.id === incoming.id);
+    const mergedIncoming = idx !== -1 ? this.mergeSyncedThread(this.annotations[idx], incoming) : incoming;
+    const nextAnn: CommentAnnotation = {
+      ...mergedIncoming,
+      hasUnreadReply: isViewing ? false : true,
+    };
+
+    if (idx !== -1) {
+      this.annotations = this.annotations.map((a, i) => (i === idx ? nextAnn : a));
+    } else {
+      this.annotations = [...this.annotations, nextAnn];
+    }
+    this.notify({ skipSync: true });
+  }
+
+  private handleCommentResolved(annotationId: string): void {
+    if (!annotationId) return;
+    const prevLen = this.annotations.length;
+    this.annotations = this.annotations.filter((a) => a.id !== annotationId);
+    this.voiceReviews = this.voiceReviews.filter((v) => v.id !== annotationId);
+
+    const remainingThreads = this.getActiveThreads();
+    if (this.activeThreadId === annotationId) {
+      this.activeThreadId = remainingThreads.length === 1 ? remainingThreads[0].id : null;
+    }
+    if (remainingThreads.length === 0) {
+      this.isThreadPanelOpen = false;
+      this.activeThreadId = null;
+    }
+    if (prevLen !== this.annotations.length || remainingThreads.length === 0) {
+      this.notify({ skipSync: true });
+    }
   }
 
   public setReviewMode(mode: ReviewMode): void {
@@ -526,6 +650,23 @@ export class OverlayStateManager {
     if (loaded.sessionStatus) this.sessionStatus = loaded.sessionStatus;
     if (loaded.mutations) this.mutations = loaded.mutations;
     if (loaded.annotations) this.annotations = loaded.annotations;
+    if (loaded.threads && loaded.threads.length > 0) {
+      const merged = [...this.annotations];
+      const byId = new Map(merged.map((a, idx) => [a.id, idx]));
+      for (const threadAnn of loaded.threads) {
+        const existingIdx = byId.get(threadAnn.id);
+        if (existingIdx === undefined) {
+          byId.set(threadAnn.id, merged.length);
+          merged.push(threadAnn);
+        } else {
+          const existing = merged[existingIdx];
+          if ((threadAnn.thread?.length || 0) >= (existing.thread?.length || 0)) {
+            merged[existingIdx] = this.mergeSyncedThread(existing, threadAnn);
+          }
+        }
+      }
+      this.annotations = merged;
+    }
     if (loaded.voiceReviews) this.voiceReviews = loaded.voiceReviews;
     if (loaded.variantDecisions) this.variantDecisions = loaded.variantDecisions;
     if (loaded.userPrompt !== undefined) this.userPrompt = loaded.userPrompt;
@@ -538,6 +679,7 @@ export class OverlayStateManager {
   private saveToStorage(): void {
     if (OverlayStateManager.workbenchMode) return;
     savePersistedDraft(this.getBatch(), this.hasPendingFeedback(), this.sessionStatus);
+    savePersistedThreads(this.getActiveThreads());
   }
 
   public static getInstance(): OverlayStateManager {
@@ -592,6 +734,8 @@ export class OverlayStateManager {
     this.activeTool = 'none';
     this.isDockMenuOpen = false;
     this.isDrawerOpen = false;
+    this.isThreadPanelOpen = false;
+    this.activeThreadId = null;
     this.isShortcutsPanelOpen = false;
     this.hotkeys = { ...DEFAULT_OVERLAY_HOTKEYS };
     this.dockPosition = {
@@ -865,6 +1009,149 @@ export class OverlayStateManager {
 
   public setDrawerOpen(val: boolean): void {
     this.isDrawerOpen = val;
+    if (val) {
+      this.isThreadPanelOpen = false;
+      this.activeThreadId = null;
+    }
+    this.notify();
+  }
+
+  public openThreadPanel(annotationId?: string | null): void {
+    const threads = this.getActiveThreads();
+    this.isDrawerOpen = false;
+    this.isShortcutsPanelOpen = false;
+    this.isThreadPanelOpen = true;
+
+    let targetId: string | null = annotationId !== undefined ? annotationId : null;
+    if (annotationId === undefined && threads.length === 1) {
+      targetId = threads[0].id;
+    }
+    this.activeThreadId = targetId;
+
+    if (targetId) {
+      this.annotations = this.annotations.map((a) =>
+        a.id === targetId && a.hasUnreadReply ? { ...a, hasUnreadReply: false } : a
+      );
+    }
+    this.notify({ skipSync: true });
+  }
+
+  public setActiveThread(annotationId: string | null): void {
+    this.activeThreadId = annotationId;
+    if (annotationId) {
+      this.annotations = this.annotations.map((a) =>
+        a.id === annotationId && a.hasUnreadReply ? { ...a, hasUnreadReply: false } : a
+      );
+    }
+    this.notify({ skipSync: true });
+  }
+
+  public closeThreadPanel(): void {
+    if (!this.isThreadPanelOpen && this.activeThreadId === null) return;
+    this.isThreadPanelOpen = false;
+    this.activeThreadId = null;
+    this.notify({ skipSync: true });
+  }
+
+  public toggleThreadPanel(): void {
+    if (this.isThreadPanelOpen) {
+      this.closeThreadPanel();
+      return;
+    }
+    const threads = this.getActiveThreads();
+    const unread = threads.filter((t) => t.hasUnreadReply);
+    if (threads.length === 1) {
+      this.openThreadPanel(threads[0].id);
+    } else if (unread.length === 1) {
+      this.openThreadPanel(unread[0].id);
+    } else {
+      this.openThreadPanel(null);
+    }
+  }
+
+  public markAnnotationRead(annotationId: string): void {
+    const target = this.annotations.find((a) => a.id === annotationId);
+    if (!target?.hasUnreadReply) return;
+    this.annotations = this.annotations.map((a) =>
+      a.id === annotationId ? { ...a, hasUnreadReply: false } : a
+    );
+    this.notify({ skipSync: true });
+  }
+
+  public addAnnotationFollowUp(annotationId: string, text: string): void {
+    const message = text.trim();
+    if (!message) return;
+    const existing = this.annotations.find((a) => a.id === annotationId);
+    if (!existing) return;
+
+    const now = Date.now();
+    const followUp: CommentThreadMessage = {
+      id: `msg_${now.toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      author: 'user',
+      message,
+      timestamp: now,
+    };
+
+    this.annotations = this.annotations.map((a) =>
+      a.id === annotationId
+        ? { ...a, thread: [...(a.thread || []), followUp], hasUnreadReply: false }
+        : a
+    );
+
+    if (!OverlayStateManager.workbenchMode) {
+      this.wsSync.send('COMMENT_FOLLOW_UP', {
+        annotationId,
+        message,
+        messageId: followUp.id,
+        timestamp: followUp.timestamp,
+        sessionId: this.sessionId,
+      });
+    }
+
+    if (this.reviewMode === 'live') {
+      void this.submitBatch();
+    } else {
+      this.sessionStatus = 'draft';
+      this.notify();
+    }
+  }
+
+  public resolveAnnotation(annotationId: string): void {
+    const hadThread = this.annotations.some((a) => a.id === annotationId && hasAgentReply(a));
+    this.annotations = this.annotations.filter((a) => a.id !== annotationId);
+    this.voiceReviews = this.voiceReviews.filter((v) => v.id !== annotationId);
+    this.activeVoicePins = [];
+
+    const remainingThreads = this.getActiveThreads();
+    if (this.activeThreadId === annotationId) {
+      this.activeThreadId = remainingThreads.length === 1 ? remainingThreads[0].id : null;
+    }
+    if (remainingThreads.length === 0) {
+      this.isThreadPanelOpen = false;
+      this.activeThreadId = null;
+    }
+
+    if (!OverlayStateManager.workbenchMode && hadThread) {
+      const sent = this.wsSync.send('RESOLVE_COMMENT', {
+        annotationId,
+        sessionId: this.sessionId,
+      });
+      if (!sent && typeof fetch === 'function') {
+        fetch(`${BASE_PATH_PREFIX}${API_ROUTES.COMMENTS}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'resolve',
+            annotationId,
+            sessionId: this.sessionId,
+          }),
+        }).catch(() => {});
+      }
+    }
+
+    if (this.reviewMode === 'batch') {
+      this.sessionStatus = 'draft';
+    }
     this.notify();
   }
 
@@ -875,6 +1162,8 @@ export class OverlayStateManager {
     this.isShortcutsPanelOpen = open;
     if (open) {
       this.isDrawerOpen = true;
+      this.isThreadPanelOpen = false;
+      this.activeThreadId = null;
       this.isDockMenuOpen = true;
     }
     this.notify({ skipSync: true });
@@ -989,6 +1278,11 @@ export class OverlayStateManager {
   }
 
   public deleteAnnotation(id: string): void {
+    const target = this.annotations.find((a) => a.id === id);
+    if (hasAgentReply(target)) {
+      this.resolveAnnotation(id);
+      return;
+    }
     this.annotationManager.deleteAnnotation(id);
   }
 
@@ -1069,7 +1363,7 @@ export class OverlayStateManager {
     this.variantSets = [];
 
     this.mutations = [];
-    this.annotations = [];
+    this.annotations = this.annotations.filter((a) => hasAgentReply(a));
     this.voiceReviews = [];
     this.activeVoicePins = [];
     this.sessionStatus = 'draft';
@@ -1113,7 +1407,7 @@ export class OverlayStateManager {
       userPrompt: this.userPrompt,
       activeElement: this.activeElement,
       mutations: this.mutations,
-      annotations: this.annotations,
+      annotations: this.getPendingAnnotations(),
       voiceReviews: this.voiceReviews,
       variantSets: this.variantSets,
       variantDecisions: this.variantDecisions,

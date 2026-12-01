@@ -72,7 +72,7 @@ export const BASE_CSS = `
 .ve-toolbar,
 .ve-comment-popover,
 .ve-pin,
-.ve-pin-tooltip,
+.ve-pin-tooltip:not(.ve-pin-tooltip--thread),
 .ve-drawer {
   pointer-events: auto !important;
 }
@@ -213,12 +213,6 @@ export const BASE_CSS = `
     border: 2px dashed rgba(255, 255, 255, 0.9);
     background-color: rgba(255, 255, 255, 0.08);
     box-shadow: 0 0 18px rgba(255, 255, 255, 0.3);
-  }
-
-  &.ve-screenshot-mode {
-    border: 2px solid #f59e0b;
-    background-color: rgba(245, 158, 11, 0.12);
-    box-shadow: 0 0 20px rgba(245, 158, 11, 0.4);
   }
 
   &.ve-active {
@@ -614,6 +608,39 @@ export const BASE_CSS = `
 
 .ve-dock-item--relative {
   position: relative;
+}
+
+.ve-launcher-thread-badge,
+.ve-dock-thread-badge {
+  position: absolute;
+  inset-block-start: -3px;
+  inset-inline-end: -3px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  min-inline-size: 16px;
+  block-size: 16px;
+  padding-inline: 4px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.42),
+    0 0 0 1.5px rgba(15, 23, 42, 0.55);
+  pointer-events: none;
+  z-index: 10;
+  line-height: 1;
+}
+
+.ve-dock-thread-badge:not(.is-unread) {
+  background: rgba(30, 41, 59, 0.85);
+  color: #ffffff;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.4),
+    0 0 0 1.5px rgba(255, 255, 255, 0.72);
 }
 
 /* Subtle Monochrome Update Notification Badge & Hover Popover */

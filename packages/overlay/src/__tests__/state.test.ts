@@ -109,11 +109,8 @@ describe('OverlayStateManager', () => {
     });
   });
 
-  describe('screenshot capture and tool selection', () => {
-    it('selects screenshot tool and captures element screenshot', async () => {
-      state.setTool('screenshot');
-      expect(state.activeTool).toBe('screenshot');
-
+  describe('screenshot capture and comment attachment', () => {
+    it('captures an element screenshot annotation directly', async () => {
       const card = document.createElement('div');
       card.id = 'hero-card';
       document.body.appendChild(card);
@@ -826,6 +823,81 @@ describe('OverlayStateManager', () => {
       expect(scrolledTopPx).toBeLessThanOrEqual(768 - 10);
 
       render(null, container);
+    });
+  });
+
+  describe('pin Q&A threads, persistence, and mutual exclusion', () => {
+    it('preserves answered pins across STATUS_CHANGE implemented and revertAll while handling follow-ups & resolve', async () => {
+      const target = document.createElement('div');
+      target.id = 'qa-card';
+      document.body.appendChild(target);
+
+      const wsSync = (state as unknown as { wsSync: { send: (...args: unknown[]) => boolean; sendBatch: (...args: unknown[]) => Promise<boolean> } }).wsSync;
+      const sendSpy = vi.spyOn(wsSync, 'send').mockReturnValue(true);
+      const sendBatchSpy = vi.spyOn(wsSync, 'sendBatch').mockResolvedValue(true);
+
+      state.addComment('Why is this padded 24px?', target);
+      state.addComment('Delete this draft comment on resolve', target);
+      expect(state.annotations).toHaveLength(2);
+      const qaId = state.annotations[0].id;
+      const draftId = state.annotations[1].id;
+
+      // Agent replies directly to the first pin
+      (state as any).handleCommentReply({
+        annotation: {
+          ...state.annotations[0],
+          answeredAt: Date.now(),
+          thread: [
+            { id: 'msg_a1', author: 'agent', agentId: 'claude', message: 'Keeps vertical rhythm consistent.', timestamp: Date.now() },
+          ],
+        },
+      });
+
+      expect(state.getUnreadThreadCount()).toBe(1);
+      expect(state.getActiveThreads()).toHaveLength(1);
+      expect(state.getPendingAnnotations().map((a) => a.id)).toEqual([draftId]);
+
+      // STATUS_CHANGE('implemented') clears draft annotation, preserves answered Q&A pin!
+      (state as any).handleServerStatusChange({ status: 'implemented' });
+      expect(state.annotations.map((a) => a.id)).toEqual([qaId]);
+
+      // revertAll() also preserves answered Q&A pin
+      state.revertAll();
+      expect(state.annotations.map((a) => a.id)).toEqual([qaId]);
+
+      // Opening Thread Panel clears unread and mutually excludes Review Changes drawer
+      state.setDrawerOpen(true);
+      expect(state.isDrawerOpen).toBe(true);
+      state.openThreadPanel(qaId);
+      expect(state.isDrawerOpen).toBe(false);
+      expect(state.isThreadPanelOpen).toBe(true);
+      expect(state.getUnreadThreadCount()).toBe(0);
+
+      // Opening Review Changes drawer closes Thread Panel
+      state.setDrawerOpen(true);
+      expect(state.isDrawerOpen).toBe(true);
+      expect(state.isThreadPanelOpen).toBe(false);
+
+      // Adding a follow-up in Live mode submits batch and marks annotation pending again
+      state.setReviewMode('live');
+      state.addAnnotationFollowUp(qaId, 'What about mobile padding?');
+      await Promise.resolve();
+      expect(sendSpy).toHaveBeenCalledWith(
+        'COMMENT_FOLLOW_UP',
+        expect.objectContaining({ annotationId: qaId, message: 'What about mobile padding?' })
+      );
+      expect(sendBatchSpy).toHaveBeenCalled();
+      expect(state.getPendingAnnotations().map((a) => a.id)).toEqual([qaId]);
+      expect(state.getBatch().annotations?.map((a) => a.id)).toEqual([qaId]);
+
+      // Resolving removes pin completely and sends RESOLVE_COMMENT
+      state.resolveAnnotation(qaId);
+      expect(state.annotations).toHaveLength(0);
+      expect(state.getActiveThreads()).toHaveLength(0);
+      expect(sendSpy).toHaveBeenCalledWith(
+        'RESOLVE_COMMENT',
+        expect.objectContaining({ annotationId: qaId })
+      );
     });
   });
 });

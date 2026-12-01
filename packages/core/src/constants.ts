@@ -12,6 +12,7 @@ export const API_ROUTES = {
   HOOKS: '/__visual_edit__/api/hooks',
   CAPTURE: '/__visual_edit__/api/capture',
   VARIANTS: '/__visual_edit__/api/variants',
+  COMMENTS: '/__visual_edit__/api/comments',
   STATUS: '/__visual_edit__/api/status',
   OVERLAY_JS: '/__visual_edit__/overlay.js',
   VERSION: '/__visual_edit__/api/version',
@@ -26,6 +27,7 @@ export const STORAGE_KEYS = {
   HOTKEYS: 'lux_hotkeys',
   VERIFY_TARGETS: 'lux_verify_targets',
   DISMISSED_UPDATE_VERSION: 'lux_dismissed_update_version',
+  THREADS_PREFIX: 'lux_threads_',
   LEGACY_ACTIVE_DRAFT: 'visual_edit_active_draft',
   LEGACY_APP_DRAFT_PREFIX: 'visual_edit_draft_',
 } as const;

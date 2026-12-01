@@ -245,9 +245,17 @@ export function VariantSwitcher() {
         const selectedVariant = set.variants.find((v) => v.id === set.selectedVariantId) || activeVariant;
 
         const fallbackWidth = Math.min(470, Math.max(200, vw - 32));
-        const hasManyOrLongOptions =
-          set.variants.length > 2 || set.variants.some((v) => v.name.length > 16);
-        const fallbackHeight = set.status === 'decided' ? 88 : hasManyOrLongOptions ? 156 : 120;
+        const hasLongOptions = set.variants.some(
+          (v, idx) => formatVariantOptionLabel(v.name, idx).length > 22
+        );
+        const fallbackHeight =
+          set.status === 'decided'
+            ? 88
+            : hasLongOptions
+              ? 210
+              : set.variants.length > 2
+                ? 148
+                : 124;
         const measured = measuredSizes[set.id];
         const barWidth = measured?.width || fallbackWidth;
         const barHeight = measured?.height || fallbackHeight;
@@ -386,9 +394,9 @@ export function VariantSwitcher() {
                 </div>
               ) : (
                 <>
-                  {/* Row 2: Options to pick from (multi-line flex-wrap pills with clamped labels) */}
+                  {/* Row 2: Options to pick from (compact pills when short, clean stacked rows when long) */}
                   <div
-                    class="ve-variant-options-row"
+                    class={`ve-variant-options-row${hasLongOptions ? ' is-stacked' : ''}`}
                     role="radiogroup"
                     aria-label="Variant options"
                     onKeyDown={(e) => {

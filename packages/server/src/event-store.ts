@@ -5,6 +5,7 @@ import {
   SessionStatus,
   SessionSummary,
   AgentReply,
+  CommentAnnotation,
   ReviewMode,
   ElementVariantSet,
   VariantDecision,
@@ -13,6 +14,7 @@ import {
   WebSocketMessage,
   SERVER_METADATA_DIR,
   computeBatchRevisionHash,
+  isAnnotationAwaitingAgent,
 } from '@visual-edit/core';
 import {
   GetPendingReviewOptions,
@@ -27,10 +29,12 @@ import {
   sessionMatchesTarget,
 } from './session-storage.js';
 import { VariantStore } from './variant-store.js';
+import { CommentThreadStore } from './comment-thread-store.js';
 import { LeaseManager } from './lease-manager.js';
 
 export { sessionMatchesTarget, type GetPendingReviewOptions } from './session-storage.js';
 export { VariantStore } from './variant-store.js';
+export { CommentThreadStore, type ReplyToCommentResult } from './comment-thread-store.js';
 export { LeaseManager };
 export type { HookWaiter } from './lease-manager.js';
 
@@ -47,10 +51,12 @@ export class EventStore {
   private rootDir: string;
   private filePath: string;
   private variantsPath: string;
+  private threadsPath: string;
   private reviewModePath: string;
   private sessions = new Map<string, VisualEditBatch>();
   private listeners = new Set<(event: StoreEvent) => void>();
   private variantStore: VariantStore;
+  private commentThreadStore: CommentThreadStore;
   private leaseManager: LeaseManager;
 
   private currentCursor = 0;
@@ -64,6 +70,7 @@ export class EventStore {
     }
     this.filePath = path.join(dataDir, 'sessions.jsonl');
     this.variantsPath = path.join(dataDir, 'variants.json');
+    this.threadsPath = path.join(dataDir, 'comment-threads.json');
     this.reviewModePath = path.join(dataDir, 'review-mode.json');
     ensureVisualEditGitignored(this.rootDir);
     const savedMode = loadReviewModeFromFile(this.reviewModePath);
@@ -90,6 +97,19 @@ export class EventStore {
       getSubmittedPendingReview: (opts) => this.getSubmittedPendingReview(opts),
       notify: (type, id, payload) => this.notify(type, id, payload),
     });
+
+    this.commentThreadStore = new CommentThreadStore(this.threadsPath, {
+      loadSessionsFromDisk: () => this.loadFromDisk(),
+      saveSessionsToDisk: () => this.saveToDisk(),
+      getSessions: () => this.sessions,
+      getSession: (id) => this.sessions.get(id),
+      hasSessionContent: (batch) => this.hasSessionContent(batch),
+      hasPendingAgentWork: (batch) => this.hasPendingAgentWork(batch),
+      notify: (type, id, payload) => this.notify(type, id, payload),
+      nextCursor: () => this.nextCursor(),
+      onSessionImplemented: () => this.leaseManager.onSessionImplemented(),
+      updateSeenCursor: (cursor) => this.leaseManager.updateSeenCursor(cursor),
+    });
   }
 
   public static getInstance(rootDir?: string): EventStore {
@@ -113,9 +133,10 @@ export class EventStore {
     if (batch.voiceReviews && batch.voiceReviews.length > 0) return true;
     if (batch.userPrompt && batch.userPrompt.trim().length > 0) return true;
 
-    // Suppress annotations already addressed by a subsequent pending variant proposal,
-    // while still surfacing newer annotations created after the variant set was proposed.
-    if (batch.annotations && batch.annotations.length > 0) {
+    // Suppress annotations already addressed by a subsequent pending variant proposal or already answered
+    // with no newer user follow-up, while still surfacing newly created or reopened Q&A threads.
+    const pendingAnnotations = (batch.annotations || []).filter((a) => isAnnotationAwaitingAgent(a));
+    if (pendingAnnotations.length > 0) {
       this.variantStore.loadVariantsFromDisk();
       const latestPendingBySelector = new Map<string, number>();
       for (const vs of this.variantStore.getVariantSets()) {
@@ -126,7 +147,7 @@ export class EventStore {
           }
         }
       }
-      const hasUncovered = batch.annotations.some((a) => {
+      const hasUncovered = pendingAnnotations.some((a) => {
         if (!a.targetSelector) return true;
         const proposedAt = latestPendingBySelector.get(a.targetSelector);
         return proposedAt === undefined || a.timestamp > proposedAt;
@@ -183,6 +204,13 @@ export class EventStore {
           }
         }
       }
+      for (const ann of existing.annotations || []) {
+        for (const msg of ann.thread || []) {
+          if (msg.id && typeof msg.cursor === 'number') {
+            existingItemCursors.set(msg.id, msg.cursor);
+          }
+        }
+      }
     }
 
     let maxBatchCursor = Math.max(batch.latestCursor || 0, existing?.latestCursor || 0);
@@ -196,6 +224,18 @@ export class EventStore {
         }
         if (item.cursor > maxBatchCursor) {
           maxBatchCursor = item.cursor;
+        }
+      }
+    }
+
+    for (const ann of batch.annotations || []) {
+      for (const msg of ann.thread || []) {
+        if (typeof msg.cursor !== 'number') {
+          const reused = msg.id ? existingItemCursors.get(msg.id) : undefined;
+          msg.cursor = typeof reused === 'number' ? reused : this.nextCursor();
+        }
+        if (msg.cursor > maxBatchCursor) {
+          maxBatchCursor = msg.cursor;
         }
       }
     }
@@ -277,6 +317,7 @@ export class EventStore {
       batch.latestCursor = existing.latestCursor;
     }
 
+    this.commentThreadStore.syncThreadsFromBatch(batch);
     this.assignCursorsAndHashes(batch, existing);
 
     const contentChanged = !prevHash || prevHash !== batch.revisionHash;
@@ -555,6 +596,26 @@ export class EventStore {
 
   public deleteVariantSet(setId: string, sessionId?: string): boolean {
     return this.variantStore.deleteVariantSet(setId, sessionId);
+  }
+
+  // ============================================================================
+  // Comment Q&A Threads
+  // ============================================================================
+
+  public getCommentThreads(): CommentAnnotation[] {
+    return this.commentThreadStore.getThreads();
+  }
+
+  public replyToComment(input: Parameters<CommentThreadStore['replyToComment']>[0]): ReturnType<CommentThreadStore['replyToComment']> {
+    return this.commentThreadStore.replyToComment(input);
+  }
+
+  public recordCommentFollowUp(input: Parameters<CommentThreadStore['recordUserFollowUp']>[0]): CommentAnnotation | null {
+    return this.commentThreadStore.recordUserFollowUp(input);
+  }
+
+  public resolveCommentThread(annotationId: string, sessionId?: string): boolean {
+    return this.commentThreadStore.resolveThread(annotationId, sessionId);
   }
 
   // ============================================================================

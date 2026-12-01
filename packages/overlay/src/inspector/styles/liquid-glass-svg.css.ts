@@ -120,7 +120,7 @@ export const LIQUID_GLASS_SVG_CSS = `
   -webkit-backdrop-filter: url(#lux-glass-voice-pin);
 }
 
-/* Full-System Panel Optical SVG Refraction (Drawer, Toolbar, Comment Composer, Variant Switcher, Pin Tooltips) */
+/* Full-System Panel Optical SVG Refraction (Drawer, Toolbar, Comment Composer, Variant Switcher, Pin Tooltips, Floating Cards) */
 .ve-root.ve-glass-svg.ve-glass-refract-panels .ve-drawer > .ve-glass-surface {
   backdrop-filter: url(#lux-glass-drawer);
   -webkit-backdrop-filter: url(#lux-glass-drawer);
@@ -146,6 +146,16 @@ export const LIQUID_GLASS_SVG_CSS = `
 .ve-root.ve-glass-svg.ve-glass-refract-panels .ve-update-popover > .ve-glass-surface {
   backdrop-filter: url(#lux-glass-tooltip);
   -webkit-backdrop-filter: url(#lux-glass-tooltip);
+}
+
+.ve-root.ve-glass-svg.ve-glass-refract-panels .ve-thread-msg--floating > .ve-glass-surface,
+.ve-root.ve-glass-svg.ve-glass-refract-panels .ve-thread-list-item > .ve-glass-surface,
+.ve-root.ve-glass-svg.ve-glass-refract-panels .ve-thread-input-shell > .ve-glass-surface,
+.ve-root.ve-glass-svg.ve-glass-refract-panels .ve-thread-empty-card > .ve-glass-surface,
+.ve-root.ve-glass-svg.ve-glass-refract-panels .ve-thread-quote-card > .ve-glass-surface,
+.ve-root.ve-glass-svg.ve-glass-refract-panels .ve-thread-screenshot-card > .ve-glass-surface {
+  backdrop-filter: url(#lux-glass-thread-card);
+  -webkit-backdrop-filter: url(#lux-glass-thread-card);
 }
 
 .ve-root.ve-glass-svg.ve-glass-refract-panels.ve-glass-clear .ve-drawer > .ve-glass-surface,
@@ -176,6 +186,7 @@ export const LIQUID_GLASS_SVG_CSS = `
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-shortcuts-reset-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-update-pill,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-update-copy-btn,
+.ve-root.ve-glass-liquid.ve-glass-svg .ve-thread-submit-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-card-save-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-card-pill-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-composer-snap-btn,
@@ -184,7 +195,10 @@ export const LIQUID_GLASS_SVG_CSS = `
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-variant-apply-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-variant-change-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-voice-done-btn,
-.ve-root.ve-glass-liquid.ve-glass-svg .ve-mode-pill:not(.ve-active) {
+.ve-root.ve-glass-liquid.ve-glass-svg .ve-mode-pill:not(.ve-active),
+.ve-root.ve-glass-liquid.ve-glass-svg .ve-thread-header-pill > .ve-glass-surface,
+.ve-root.ve-glass-liquid.ve-glass-svg .ve-thread-pin-btn > .ve-glass-surface,
+.ve-root.ve-glass-liquid.ve-glass-svg .ve-pin-thread-more-btn > .ve-glass-surface {
   backdrop-filter: url(#lux-glass-btn);
   -webkit-backdrop-filter: url(#lux-glass-btn);
 }
@@ -193,12 +207,16 @@ export const LIQUID_GLASS_SVG_CSS = `
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-shortcuts-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-card-icon-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-pin-tooltip-edit-btn,
+.ve-root.ve-glass-liquid.ve-glass-svg .ve-pin-tooltip-expand-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-pin-tooltip-resolve-btn,
+.ve-root.ve-glass-liquid.ve-glass-svg .ve-thread-icon-btn,
+.ve-root.ve-glass-liquid.ve-glass-svg .ve-thread-send-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-variant-delete-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-variant-close-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-voice-cancel-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-composer-screenshot-detach,
-.ve-root.ve-glass-liquid.ve-glass-svg .ve-mini-btn.ve-icon-btn {
+.ve-root.ve-glass-liquid.ve-glass-svg .ve-mini-btn.ve-icon-btn,
+.ve-root.ve-glass-liquid.ve-glass-svg .ve-btn.ve-footer-btn {
   backdrop-filter: url(#lux-glass-btn-icon);
   -webkit-backdrop-filter: url(#lux-glass-btn-icon);
 }
@@ -208,6 +226,7 @@ export const LIQUID_GLASS_SVG_CSS = `
   .ve-root.ve-glass-liquid .ve-dock-menu,
   .ve-root.ve-glass-liquid .ve-voice-recording-dock,
   .ve-root.ve-glass-liquid .ve-drawer,
+  .ve-root.ve-glass-liquid .ve-thread-drawer,
   .ve-root.ve-glass-liquid .ve-comment-popover,
   .ve-root.ve-glass-liquid .ve-toolbar,
   .ve-root.ve-glass-liquid .ve-variant-switcher-bar,

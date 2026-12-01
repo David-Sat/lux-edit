@@ -53,7 +53,8 @@ export const DRAWER_CSS = `
 }
 
 .ve-drawer-body,
-.ve-drawer-footer {
+.ve-drawer-footer,
+.ve-thread-composer-footer {
   position: relative;
   z-index: 2;
 }
@@ -387,22 +388,25 @@ export const DRAWER_CSS = `
 .ve-drawer-footer--compact {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  padding: 10px 16px;
+  padding: 8px 14px;
 }
 
 .ve-footer-btn {
-  flex: 1;
-  height: 34px;
+  flex: 0 0 auto;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 0;
+  border-radius: 9999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  font-size: 12px;
 }
 
-.ve-footer-btn--submit {
-  flex: 1.3;
+.ve-footer-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .ve-route-badge {
@@ -455,14 +459,14 @@ export const DRAWER_CSS = `
 }
 
 .ve-card-icon-btn {
-  inline-size: 24px;
-  block-size: 24px;
+  inline-size: 26px;
+  block-size: 26px;
   padding: 0;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: 9999px;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.18);
   color: rgba(248, 250, 252, 0.88);
@@ -693,8 +697,8 @@ export const DRAWER_CSS = `
 }
 
 .ve-shortcuts-btn {
-  inline-size: 24px;
-  block-size: 24px;
+  inline-size: 26px;
+  block-size: 26px;
   padding: 0;
   display: inline-flex;
   align-items: center;
@@ -702,7 +706,7 @@ export const DRAWER_CSS = `
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.15);
   color: var(--ve-text-secondary);
-  border-radius: 6px;
+  border-radius: 9999px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -923,11 +927,11 @@ export const DRAWER_CSS = `
   position: fixed;
   pointer-events: auto;
   border: 1px solid transparent;
-  border-radius: 12px;
-  padding: 8px 12px;
+  border-radius: 18px;
+  padding: 10px 13px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   width: 470px;
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 24px);
@@ -986,12 +990,14 @@ export const DRAWER_CSS = `
 }
 
 .ve-variant-close-btn {
-  background: none;
-  border: none;
-  border-radius: 5px;
+  inline-size: 24px;
+  block-size: 24px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 9999px;
   color: rgba(226, 232, 240, 0.85);
   cursor: pointer;
-  padding: 2px;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1000,7 +1006,7 @@ export const DRAWER_CSS = `
 
 .ve-variant-close-btn:hover {
   color: #ffffff;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .ve-variant-decided-row {
@@ -1025,8 +1031,8 @@ export const DRAWER_CSS = `
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 2px 8px;
+  border-radius: 9999px;
   background: rgba(255, 255, 255, 0.18);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.38);
@@ -1054,8 +1060,8 @@ export const DRAWER_CSS = `
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.3);
   color: #ffffff;
-  border-radius: 6px;
-  padding: 4px 10px;
+  border-radius: 9999px;
+  padding: 4px 11px;
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
@@ -1069,8 +1075,8 @@ export const DRAWER_CSS = `
 }
 
 .ve-variant-delete-btn {
-  inline-size: 24px;
-  block-size: 24px;
+  inline-size: 26px;
+  block-size: 26px;
   padding: 0;
   display: inline-flex;
   align-items: center;
@@ -1078,7 +1084,7 @@ export const DRAWER_CSS = `
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.24);
   color: rgba(248, 250, 252, 0.9);
-  border-radius: 6px;
+  border-radius: 9999px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -1096,9 +1102,13 @@ export const DRAWER_CSS = `
   gap: 6px;
   width: 100%;
   min-width: 0;
-  max-height: 156px;
+  max-height: 210px;
   overflow-y: auto;
-  padding: 3px;
+  padding: 2px;
+}
+
+.ve-variant-options-row.is-stacked {
+  gap: 5px;
 }
 
 .ve-variant-option-btn {
@@ -1106,15 +1116,15 @@ export const DRAWER_CSS = `
   border: 1px solid rgba(255, 255, 255, 0.24);
   color: #f1f5f9;
   text-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.45);
-  border-radius: 6px;
-  padding: 5px 10px;
+  border-radius: 9999px;
+  padding: 6px 13px;
   font-size: 11px;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.3;
   cursor: pointer;
   box-shadow: none;
   transition: all 0.1s ease;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
@@ -1124,6 +1134,14 @@ export const DRAWER_CSS = `
   text-align: center;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.ve-variant-options-row.is-stacked .ve-variant-option-btn {
+  flex: 1 1 100%;
+  border-radius: 12px;
+  padding: 7px 12px;
+  justify-content: flex-start;
+  text-align: left;
 }
 
 .ve-variant-option-btn:hover:not(.is-selected) {
@@ -1153,11 +1171,11 @@ export const DRAWER_CSS = `
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
-  padding-top: 6px;
-  min-height: 26px;
-  height: 26px;
+  gap: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  padding-top: 8px;
+  min-height: 28px;
+  height: auto;
   box-sizing: border-box;
   flex-shrink: 0;
 }
@@ -1169,9 +1187,12 @@ export const DRAWER_CSS = `
   font-style: italic;
   flex: 1;
   min-width: 0;
+  line-height: 1.35;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .ve-variant-rationale.is-active {
@@ -1184,12 +1205,12 @@ export const DRAWER_CSS = `
 .ve-variant-apply-btn {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(226, 232, 240, 0.82) 100%);
   border: 1px solid rgba(255, 255, 255, 0.95);
-  border-radius: 6px;
+  border-radius: 9999px;
   color: #0f172a;
   text-shadow: none;
   font-size: 11px;
   font-weight: 600;
-  padding: 3px 10px;
+  padding: 5px 12px;
   cursor: pointer;
   white-space: nowrap;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9);
@@ -1207,8 +1228,8 @@ export const DRAWER_CSS = `
   font-size: 10px;
   color: #e2e8f0;
   font-weight: 500;
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 3px 9px;
+  border-radius: 9999px;
   background: rgba(12, 18, 32, 0.52);
   border: 1px solid rgba(255, 255, 255, 0.24);
   text-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.4);
@@ -1259,5 +1280,563 @@ export const DRAWER_CSS = `
 .ve-verification-halo-badge--inside {
   top: 4px;
   left: 4px;
+}
+
+/* Dedicated Q&A Thread Panel & Shared Thread Stream */
+.ve-thread-drawer {
+  position: fixed;
+  inset-block-end: calc(var(--ve-panel-offset-y, 78px) + 12px);
+  inset-inline-end: 20px;
+  inline-size: 388px;
+  max-inline-size: calc(100vw - 40px);
+  max-block-size: calc(100vh - var(--ve-panel-offset-y, 78px) - 32px);
+  z-index: var(--ve-z-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  pointer-events: none;
+  overflow: visible;
+  transition:
+    inset-inline-start 0.28s var(--ve-ease-spring),
+    inset-inline-end 0.28s var(--ve-ease-spring),
+    inset-block-start 0.28s var(--ve-ease-spring),
+    inset-block-end 0.28s var(--ve-ease-spring);
+}
+
+.ve-dock-right .ve-thread-drawer {
+  inset-inline-end: 20px;
+  inset-inline-start: auto;
+}
+
+.ve-dock-left .ve-thread-drawer {
+  inset-inline-start: 20px;
+  inset-inline-end: auto;
+}
+
+.ve-dock-bottom .ve-thread-drawer {
+  inset-block-end: calc(var(--ve-panel-offset-y, 78px) + 12px);
+  inset-block-start: auto;
+}
+
+.ve-dock-top .ve-thread-drawer {
+  inset-block-start: calc(var(--ve-panel-offset-y, 78px) + 12px);
+  inset-block-end: auto;
+}
+
+.ve-thread-floating-header {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.ve-thread-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+  flex: 1;
+  pointer-events: none;
+}
+
+.ve-thread-drawer .ve-drawer-header-actions {
+  pointer-events: none;
+}
+
+.ve-thread-header-pill,
+.ve-thread-pin-btn {
+  position: relative;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  border: none;
+  background: rgba(12, 18, 32, 0.64);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+  overflow: visible;
+  box-sizing: border-box;
+}
+
+.ve-thread-pin-btn {
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.ve-thread-pin-btn:hover {
+  transform: translateY(-0.5px);
+}
+
+.ve-thread-pill-label,
+.ve-thread-header-pill > .ve-drawer-badge {
+  position: relative;
+  z-index: 2;
+}
+
+.ve-thread-drawer .ve-route-badge {
+  pointer-events: auto;
+  background: rgba(12, 18, 32, 0.66);
+  border-color: rgba(255, 255, 255, 0.24);
+  border-radius: 9999px;
+  padding: 2px 8px;
+  color: #f8fafc;
+}
+
+.ve-thread-pin-num {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.ve-thread-icon-btn {
+  inline-size: 26px;
+  block-size: 26px;
+  padding: 0;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(12, 18, 32, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #f8fafc;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.ve-thread-icon-btn:hover {
+  background: rgba(16, 24, 42, 0.78);
+  border-color: rgba(255, 255, 255, 0.46);
+  color: #ffffff;
+}
+
+.ve-thread-drawer-body {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 18px 26px;
+  margin-inline: -18px;
+  margin-block: -8px -22px;
+  pointer-events: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+.ve-thread-list-body {
+  gap: 10px;
+}
+
+.ve-thread-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.ve-thread-list-item {
+  position: relative;
+  pointer-events: auto;
+  background: rgba(12, 18, 32, 0.56);
+  border: none;
+  border-radius: 16px;
+  overflow: visible;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ve-thread-list-item:hover {
+  transform: translateY(-1px);
+}
+
+.ve-thread-list-open-btn {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 11px 40px 11px 13px;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ve-thread-list-resolve-btn {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+  z-index: 4;
+}
+
+.ve-thread-list-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ve-thread-list-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.ve-thread-unread-dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.85);
+  flex-shrink: 0;
+}
+
+.ve-thread-list-preview {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #f8fafc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ve-thread-empty-card,
+.ve-thread-quote-card,
+.ve-thread-screenshot-card {
+  position: relative;
+  pointer-events: auto;
+  border-radius: 14px;
+  overflow: visible;
+  box-sizing: border-box;
+}
+
+.ve-thread-empty-card {
+  padding: 22px 16px;
+  text-align: center;
+  background: rgba(12, 18, 32, 0.56);
+}
+
+.ve-thread-empty-card > .ve-drawer-empty-text {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+}
+
+.ve-thread-quote-card {
+  padding: 8px 12px;
+  background: rgba(12, 18, 32, 0.56);
+  font-size: 11px;
+  font-style: italic;
+  color: #f1f5f9;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  word-break: break-word;
+}
+
+.ve-thread-quote-text {
+  position: relative;
+  z-index: 2;
+  display: block;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid rgba(255, 255, 255, 0.55);
+}
+
+.ve-thread-screenshot-card {
+  margin: 0;
+  padding: 8px;
+  background: rgba(12, 18, 32, 0.56);
+}
+
+.ve-thread-screenshot-card > .ve-card-screenshot-btn {
+  position: relative;
+  z-index: 2;
+}
+
+.ve-thread-queued-chip {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  color: #ffffff;
+}
+
+.ve-thread-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ve-thread-messages--compact {
+  gap: 6px;
+  max-block-size: 220px;
+  overflow-y: auto;
+  padding-inline-end: 2px;
+}
+
+.ve-thread-msg {
+  padding: 8px 11px;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  line-height: 1.45;
+  box-sizing: border-box;
+}
+
+.ve-thread-messages--compact .ve-thread-msg {
+  padding: 7px 10px;
+  font-size: 11.5px;
+}
+
+.ve-thread-msg--user {
+  align-self: flex-end;
+  max-inline-size: 82%;
+  border-radius: 16px 16px 5px 16px;
+  background: rgba(18, 25, 40, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.ve-thread-msg--agent {
+  align-self: flex-start;
+  max-inline-size: 86%;
+  border-radius: 16px 16px 16px 5px;
+  background: rgba(8, 13, 24, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.ve-thread-msg--floating {
+  position: relative;
+  pointer-events: auto;
+  padding: 10px 13px;
+  background: transparent;
+  border: none;
+  overflow: visible;
+}
+
+.ve-thread-msg--floating > .ve-thread-msg-body {
+  position: relative;
+  z-index: 2;
+}
+
+.ve-thread-msg-body {
+  color: #f8fafc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  word-break: break-word;
+}
+
+.ve-thread-paragraph {
+  margin: 0;
+}
+
+.ve-thread-paragraph + .ve-thread-paragraph,
+.ve-thread-bullets + .ve-thread-paragraph,
+.ve-thread-code-block + .ve-thread-paragraph {
+  margin-top: 6px;
+}
+
+.ve-thread-bullets {
+  margin: 4px 0 0;
+  padding-inline-start: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ve-thread-inline-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.92em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(8, 12, 22, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.ve-thread-code-block {
+  margin: 6px 0 0;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: rgba(6, 10, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #f8fafc;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.ve-thread-composer-footer {
+  position: relative;
+  z-index: 3;
+  padding: 0;
+  background: transparent;
+  border: none;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.ve-thread-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ve-thread-composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.ve-thread-input-shell {
+  position: relative;
+  flex: 1;
+  min-inline-size: 0;
+  border-radius: 18px;
+  pointer-events: auto;
+  overflow: visible;
+  display: flex;
+  align-items: stretch;
+  background: rgba(12, 18, 32, 0.56);
+}
+
+.ve-thread-input {
+  flex: 1;
+  min-inline-size: 0;
+  background: rgba(8, 13, 24, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 16px;
+  padding: 7px 12px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  resize: none;
+  outline: none;
+  box-sizing: border-box;
+  overflow-y: auto;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ve-thread-input-shell > .ve-thread-input {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-radius: inherit;
+  padding: 8px 13px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.ve-thread-input::placeholder {
+  color: rgba(241, 245, 249, 0.64);
+}
+
+.ve-thread-input:focus {
+  background: rgba(8, 13, 24, 0.68);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.ve-thread-input-shell > .ve-thread-input:focus {
+  background: transparent;
+  border: none;
+}
+
+.ve-thread-composer--compact .ve-thread-input {
+  padding: 5px 10px;
+  font-size: 11.5px;
+  border-radius: 14px;
+}
+
+.ve-thread-send-btn {
+  inline-size: 30px;
+  block-size: 30px;
+  margin-block-end: 3px;
+  padding: 0;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(226, 232, 240, 0.82) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  color: #0f172a;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: all 0.15s ease;
+}
+
+.ve-thread-composer--compact .ve-thread-send-btn {
+  inline-size: 26px;
+  block-size: 26px;
+  border-radius: 9999px;
+}
+
+.ve-thread-send-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(241, 245, 249, 0.92) 100%);
+  border-color: #ffffff;
+  color: #020617;
+}
+
+.ve-thread-send-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.ve-thread-submit-btn {
+  height: 30px;
+  margin-block-end: 3px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  pointer-events: auto;
+  background: rgba(12, 18, 32, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.ve-thread-composer--compact .ve-thread-submit-btn {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 10.5px;
+}
+
+.ve-thread-submit-btn:hover {
+  background: rgba(16, 24, 42, 0.78);
+  border-color: rgba(255, 255, 255, 0.55);
 }
 `;

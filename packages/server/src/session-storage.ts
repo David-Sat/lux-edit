@@ -5,6 +5,8 @@ import {
   ReviewMode,
   VerificationTarget,
   computeBatchRevisionHash,
+  hasAgentReply,
+  isAnnotationAwaitingAgent,
   stripTrailingSlashes,
 } from '@visual-edit/core';
 
@@ -110,6 +112,9 @@ export function extractVerificationTargetsFromSession(
   }
 
   for (const a of session.annotations || []) {
+    if (hasAgentReply(a) && !isAnnotationAwaitingAgent(a)) {
+      continue;
+    }
     if (a.targetSelector) {
       targetsMap.set(a.targetSelector, {
         selector: a.targetSelector,

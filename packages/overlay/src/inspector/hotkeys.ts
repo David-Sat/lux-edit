@@ -1,4 +1,4 @@
-export type OverlayHotkeyAction = 'edit' | 'comment' | 'voice' | 'screenshot' | 'drawer';
+export type OverlayHotkeyAction = 'edit' | 'comment' | 'voice' | 'drawer';
 
 export type OverlayHotkeys = Record<OverlayHotkeyAction, string>;
 
@@ -20,7 +20,6 @@ export const DEFAULT_OVERLAY_HOTKEYS: OverlayHotkeys = {
   edit: 'v',
   comment: 'c',
   voice: 'r',
-  screenshot: 's',
   drawer: 'd',
 };
 
@@ -39,11 +38,6 @@ export const HOTKEY_ACTION_LIST: HotkeyActionMeta[] = [
     action: 'voice',
     label: 'Voice Review',
     description: 'Start or stop voice walkthrough recording',
-  },
-  {
-    action: 'screenshot',
-    label: 'Screenshot Snap',
-    description: 'Capture an element screenshot into a comment',
   },
   {
     action: 'drawer',

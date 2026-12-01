@@ -1196,4 +1196,104 @@ describe('Parallel Sessions, Port Isolation, and Stale Session TTL', () => {
     fs.rmSync(dirA, { recursive: true, force: true });
     fs.rmSync(dirB, { recursive: true, force: true });
   });
+
+  it('supports pin Q&A replies via /__visual_edit__/api/comments and WebSocket SYNC_THREADS/COMMENT_REPLY/COMMENT_RESOLVED', async () => {
+    const qaDir = path.join(os.tmpdir(), `lux-qa-ws-test-${Date.now()}`);
+    fs.mkdirSync(qaDir, { recursive: true });
+    const htmlFile = path.join(qaDir, 'index.html');
+    fs.writeFileSync(htmlFile, '<html><body><button id="qa-cta">Buy</button></body></html>');
+
+    const qaServer = new VisualEditServer({
+      target: htmlFile,
+      port: 0,
+      host: '127.0.0.1',
+      rootDir: qaDir,
+    });
+    const qaUrl = await qaServer.listen();
+    const qaPort = parseInt(new URL(qaUrl).port, 10);
+
+    const { WebSocket } = await import('ws');
+    const ws = new WebSocket(`ws://127.0.0.1:${qaPort}/__visual_edit__/ws`);
+    const received: Array<{ type: string; payload: any }> = [];
+    ws.on('message', (raw) => {
+      try {
+        received.push(JSON.parse(raw.toString()));
+      } catch {
+        // ignore
+      }
+    });
+
+    await new Promise<void>((resolve) => ws.on('open', () => resolve()));
+    await new Promise((r) => setTimeout(r, 80));
+    expect(received.some((m) => m.type === 'SYNC_THREADS' && Array.isArray(m.payload))).toBe(true);
+
+    // Client sends a batch with a question annotation
+    ws.send(
+      JSON.stringify({
+        type: 'SUBMIT_BATCH',
+        payload: {
+          id: 'sess_qa_ws',
+          timestamp: Date.now(),
+          route: '/',
+          url: qaUrl,
+          status: 'submitted',
+          reviewMode: 'live',
+          mutations: [],
+          annotations: [
+            {
+              id: 'ann_ws_q',
+              timestamp: Date.now(),
+              type: 'element',
+              targetSelector: '#qa-cta',
+              comment: 'Why is this CTA secondary?',
+            },
+          ],
+        },
+      })
+    );
+    await new Promise((r) => setTimeout(r, 120));
+
+    // Server receives agent reply via REST
+    const replyRes = await fetch(`${qaUrl}/__visual_edit__/api/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'reply',
+        annotationId: 'ann_ws_q',
+        message: 'Hero banner holds the primary CTA above the fold.',
+        agentId: 'codex',
+      }),
+    });
+    expect(replyRes.status).toBe(200);
+    const replyData = await replyRes.json();
+    expect(replyData.success).toBe(true);
+    expect(replyData.sessionRemainingPending).toBe(false);
+
+    await new Promise((r) => setTimeout(r, 100));
+    const replyEvent = received.find((m) => m.type === 'COMMENT_REPLY');
+    expect(replyEvent?.payload?.annotation?.id).toBe('ann_ws_q');
+    expect(replyEvent?.payload?.reply?.message).toContain('Hero banner');
+
+    // Verify GET /__visual_edit__/api/comments lists it
+    const listRes = await fetch(`${qaUrl}/__visual_edit__/api/comments`);
+    const listData = await listRes.json();
+    expect(listData).toHaveLength(1);
+
+    // Client resolves via WS -> COMMENT_RESOLVED broadcast & list empty
+    ws.send(
+      JSON.stringify({
+        type: 'RESOLVE_COMMENT',
+        payload: { annotationId: 'ann_ws_q', sessionId: 'sess_qa_ws' },
+      })
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    expect(received.some((m) => m.type === 'COMMENT_RESOLVED' && m.payload?.annotationId === 'ann_ws_q')).toBe(true);
+
+    const listAfterRes = await fetch(`${qaUrl}/__visual_edit__/api/comments`);
+    expect(await listAfterRes.json()).toHaveLength(0);
+
+    ws.close();
+    await qaServer.close();
+    fs.rmSync(qaDir, { recursive: true, force: true });
+  });
 });

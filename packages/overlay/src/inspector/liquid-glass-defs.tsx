@@ -17,6 +17,7 @@ export interface ActiveGlassSurfaces {
   pins: boolean;
   voicePins: boolean;
   drawer: boolean;
+  threadPanel?: boolean;
   toolbar: boolean;
   composer: boolean;
   switcher: boolean;
@@ -29,6 +30,7 @@ const SURFACE_KEYS = [
   'pins',
   'voicePins',
   'drawer',
+  'threadPanel',
   'toolbar',
   'composer',
   'switcher',
@@ -41,6 +43,7 @@ const DEFAULT_ACTIVE_SURFACES: ActiveGlassSurfaces = {
   pins: false,
   voicePins: false,
   drawer: false,
+  threadPanel: false,
   toolbar: false,
   composer: false,
   switcher: false,
@@ -97,7 +100,7 @@ const OBSERVED_SURFACE_SPECS: Array<{
   { key: 'switcher', selector: '.ve-variant-switcher-bar', requiresPanelRefract: true },
   {
     key: 'tooltip',
-    selector: '.ve-pin-tooltip, .ve-voice-pin-tooltip, .ve-update-popover',
+    selector: '.ve-pin-tooltip:not(.ve-pin-tooltip--thread), .ve-voice-pin-tooltip, .ve-update-popover',
     requiresPanelRefract: true,
   },
 ];
@@ -125,6 +128,7 @@ interface GlassFilterSpec {
 function hasButtonSurfaces(ctx: FilterBuildContext): boolean {
   return (
     ctx.isSurfaceActive('drawer', 2) ||
+    ctx.isSurfaceActive('threadPanel', 2) ||
     ctx.isSurfaceActive('toolbar', 2) ||
     ctx.isSurfaceActive('composer', 2) ||
     ctx.isSurfaceActive('switcher', 2) ||
@@ -350,7 +354,7 @@ const GLASS_FILTER_SPECS: GlassFilterSpec[] = [
     buildRequest: (ctx) => ({
       width: ctx.sizes.switcher.width,
       height: ctx.sizes.switcher.height,
-      radius: 14,
+      radius: 18,
       tuning: ctx.panelMapTuning,
       dpr: 1,
       exact: false,
@@ -413,7 +417,7 @@ const GLASS_FILTER_SPECS: GlassFilterSpec[] = [
     buildRequest: (ctx) => ({
       width: 28,
       height: 28,
-      radius: 8,
+      radius: 14,
       includeCaustic: false,
       includeSpecular: true,
       tuning: {
@@ -430,6 +434,34 @@ const GLASS_FILTER_SPECS: GlassFilterSpec[] = [
       specularOpacityMultiplier: 0.8,
       disableDispersion: true,
       disableCausticRim: true,
+    }),
+  },
+  {
+    id: 'lux-glass-thread-card',
+    isNeeded: (ctx) =>
+      ctx.tuning.refractPanels &&
+      (ctx.isSurfaceActive('threadPanel', 2) || ctx.isSurfaceActive('pins', 2)),
+    stretchToBounds: true,
+    buildRequest: (ctx) => ({
+      width: 300,
+      height: 88,
+      radius: 16,
+      includeCaustic: true,
+      includeSpecular: true,
+      tuning: {
+        ...ctx.mapTuning,
+        ior: Math.max(1.53, ctx.tuning.ior + 0.03),
+        bezelWidth: Math.min(ctx.tuning.bezelWidth, 18),
+        thickness: Math.max(48, Math.min(ctx.tuning.thickness, 60)),
+      },
+      dpr: 1,
+      exact: true,
+    }),
+    buildFilterOptions: (ctx) => ({
+      blurOverridePx: Math.min(3.5, ctx.tuning.panelBlurPx * 0.65),
+      scaleMultiplier: 1.45,
+      rimSaturationMultiplier: 1.25,
+      specularOpacityMultiplier: 0.9,
     }),
   },
 ];

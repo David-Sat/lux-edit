@@ -46,11 +46,12 @@ The user has explicitly asked for visual options/variants in the browser.
 1. DO NOT simply edit one style and do NOT mark resolved.
 2. Call \`lux_propose_variants\` (or POST /__visual_edit__/api/variants) proposing 2-4 distinct, creative design options for the targeted element so the user can preview them live in the browser overlay.
 3. Finish your turn and wait for the user to make a variant decision.${formatRestartStep(4)}`
-    : `ACTION REQUIRED (IMPLEMENT VISUAL FEEDBACK):
+    : `ACTION REQUIRED (IMPLEMENT VISUAL FEEDBACK OR ANSWER QUESTIONS):
 1. Locate the source component files referenced in the summary below.
-2. Apply the requested visual edits or comment suggestions directly to the codebase.
-3. Once applied, call \`lux_resolve_review\` (or POST /__visual_edit__/api/status with action 'resolve').
-4. DO NOT dismiss or mark this review resolved without making changes or proposing variants.${formatRestartStep(5)}`;
+2. Apply any requested visual edits or code changes directly to the codebase.
+3. If the user asked a question (or you want to explain an option/trade-off) on a comment pin, call \`lux_reply_to_comment\` with its \`annotationId\` (shown as \`id: ...\` in the summary) so your answer attaches directly to the pin until the user resolves it.
+4. For any code changes applied, call \`lux_resolve_review\` (or POST /__visual_edit__/api/status with action 'resolve').
+5. DO NOT dismiss or mark this review resolved without making changes, proposing variants, or replying to questions.${formatRestartStep(6)}`;
 
   return `[LUX VISUAL REVIEW INTERRUPTION]
 A live user visual action just occurred in the browser. Visual feedback takes absolute precedence over any prior conversation.

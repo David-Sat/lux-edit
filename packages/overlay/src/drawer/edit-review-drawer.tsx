@@ -1,4 +1,4 @@
-import { h, Fragment } from 'preact';
+import { h } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
 import { OverlayStateManager } from '../inspector/state.js';
 import { formatBatchSummary } from '@visual-edit/core';
@@ -63,8 +63,9 @@ export function EditReviewDrawer() {
   }
   const activeVariantProposals = Array.from(uniquePendingSets.values());
 
+  const pendingAnnotations = state.getPendingAnnotations();
   const totalMutations = state.mutations.length;
-  const totalAnnotations = state.annotations.length;
+  const totalAnnotations = pendingAnnotations.length;
   const totalVariants = state.variantDecisions.length;
   const totalItems = totalMutations + totalAnnotations + totalVariants + activeVariantProposals.length;
   const isLive = state.reviewMode === 'live';
@@ -262,30 +263,35 @@ export function EditReviewDrawer() {
             {totalAnnotations > 0 && (
               <div class="ve-drawer-section">
                 <span class="ve-drawer-section-title">Comments & Pins ({totalAnnotations})</span>
-                {state.annotations.map((ann, idx) => (
-                  <AnnotationCard
-                    key={ann.id}
-                    annotation={ann}
-                    index={idx}
-                    currentPath={currentPath}
-                    isEditing={editingAnnotationId === ann.id}
-                    editingText={editingAnnotationText}
-                    onStartEdit={() => {
-                      setEditingAnnotationId(ann.id);
-                      setEditingAnnotationText(ann.comment);
-                    }}
-                    onChangeEditingText={setEditingAnnotationText}
-                    onSaveEdit={() => {
-                      state.updateAnnotation(ann.id, editingAnnotationText);
-                      setEditingAnnotationId(null);
-                    }}
-                    onCancelEdit={() => setEditingAnnotationId(null)}
-                    onDelete={() => {
-                      state.deleteAnnotation(ann.id);
-                      if (editingAnnotationId === ann.id) setEditingAnnotationId(null);
-                    }}
-                  />
-                ))}
+                {pendingAnnotations.map((ann) => {
+                  const pinIndex = state.annotations.findIndex((a) => a.id === ann.id);
+                  const displayIdx = pinIndex >= 0 ? pinIndex : 0;
+                  return (
+                    <AnnotationCard
+                      key={ann.id}
+                      annotation={ann}
+                      index={displayIdx}
+                      currentPath={currentPath}
+                      isEditing={editingAnnotationId === ann.id}
+                      editingText={editingAnnotationText}
+                      onStartEdit={() => {
+                        setEditingAnnotationId(ann.id);
+                        setEditingAnnotationText(ann.comment);
+                      }}
+                      onChangeEditingText={setEditingAnnotationText}
+                      onSaveEdit={() => {
+                        state.updateAnnotation(ann.id, editingAnnotationText);
+                        setEditingAnnotationId(null);
+                      }}
+                      onCancelEdit={() => setEditingAnnotationId(null)}
+                      onDelete={() => {
+                        state.deleteAnnotation(ann.id);
+                        if (editingAnnotationId === ann.id) setEditingAnnotationId(null);
+                      }}
+                      onOpenThread={() => state.openThreadPanel(ann.id)}
+                    />
+                  );
+                })}
               </div>
             )}
 
@@ -397,9 +403,13 @@ export function EditReviewDrawer() {
           type="button"
           class="ve-btn ve-footer-btn"
           onClick={() => state.revertAll()}
-          title="Revert all visual edits and delete all comments"
+          aria-label="Reset all changes"
+          title="Reset all visual edits and delete all comments"
         >
-          Reset All
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
         </button>
 
         <button
@@ -407,13 +417,19 @@ export function EditReviewDrawer() {
           class="ve-btn ve-footer-btn"
           onClick={handleCopyPrompt}
           disabled={totalItems === 0}
-          title="Copy formatted prompt to clipboard"
+          aria-label={copiedToast ? 'Copied prompt to clipboard' : 'Copy formatted prompt to clipboard'}
+          title={copiedToast ? 'Copied!' : 'Copy formatted prompt to clipboard'}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-          </svg>
-          <span>{copiedToast ? 'Copied!' : 'Copy'}</span>
+          {copiedToast ? (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          ) : (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+          )}
         </button>
 
         {!isLive && (
@@ -422,18 +438,27 @@ export function EditReviewDrawer() {
             class="ve-btn primary ve-footer-btn ve-footer-btn--submit"
             onClick={() => state.submitBatch()}
             disabled={totalItems === 0}
-            style={{ opacity: state.sessionStatus === 'submitted' ? 0.85 : 1 }}
-            title={state.sessionStatus === 'submitted' ? 'Review submitted to agent. Click again to resubmit.' : 'Submit review to waiting agent'}
+            style={state.sessionStatus === 'submitted' && totalItems > 0 ? { opacity: 0.85 } : undefined}
+            aria-label={
+              state.sessionStatus === 'submitted'
+                ? 'Review submitted — click to resubmit'
+                : 'Submit review to agent'
+            }
+            title={
+              state.sessionStatus === 'submitted'
+                ? 'Review submitted — click again to resubmit'
+                : 'Submit review to agent'
+            }
           >
             {state.sessionStatus === 'submitted' ? (
-              <Fragment>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                <span>Submitted</span>
-              </Fragment>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
             ) : (
-              <span>Submit Review</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="19" x2="12" y2="5" />
+                <polyline points="5 12 12 5 19 12" />
+              </svg>
             )}
           </button>
         )}

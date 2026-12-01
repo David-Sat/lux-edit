@@ -1,11 +1,13 @@
 import { h } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
+import { hasAgentReply, isAnnotationAwaitingAgent } from '@visual-edit/core';
 import { OverlayStateManager } from './state.js';
 import { isAnnotationOnRoute, observeNextDomCommit } from './route-utils.js';
 import { PinRect, locatePinTarget, useAnchoredOverlaySync } from './pin-position.js';
 import { usePinPeekDrag } from './pin-drag.js';
 import { GlassChrome } from './liquid-glass-defs.js';
 import { handleRovingArrowKey } from './keyboard-nav.js';
+import { CommentFollowUpComposer, CommentThreadMessages } from './comment-thread.js';
 
 function EditCommentTextarea({
   value,
@@ -68,6 +70,8 @@ export function CommentPins() {
   const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
   const [hoveredPinKey, setHoveredPinKey] = useState<string | null>(null);
   const [editingPinId, setEditingPinId] = useState<string | null>(null);
+  const [openThreadPinId, setOpenThreadPinId] = useState<string | null>(null);
+  const [openThreadPinKey, setOpenThreadPinKey] = useState<string | null>(null);
   const [editText, setEditText] = useState<string>('');
 
   const currentPath = state.getCurrentPathname();
@@ -79,17 +83,20 @@ export function CommentPins() {
   });
 
   const pinRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const groupRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const suppressFocusTooltipRef = useRef<string | null>(null);
 
   const { activeDragKey, snappingKey, startPinDrag, consumeSuppressedClick } = usePinPeekDrag({
     onDragStart: () => {
       setHoveredPinId(null);
       setHoveredPinKey(null);
+      setOpenThreadPinId(null);
+      setOpenThreadPinKey(null);
     },
   });
 
-  const editingRef = useRef({ editingPinId, editText });
-  editingRef.current = { editingPinId, editText };
+  const editingRef = useRef({ editingPinId, editText, openThreadPinId });
+  editingRef.current = { editingPinId, editText, openThreadPinId };
 
   useEffect(() => {
     const handleOutsideClick = () => {
@@ -98,15 +105,21 @@ export function CommentPins() {
         state.updateAnnotation(currentId, currentText);
         setEditingPinId(null);
       }
+      setOpenThreadPinId(null);
+      setOpenThreadPinKey(null);
       setHoveredPinId(null);
       setHoveredPinKey(null);
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      const { editingPinId: currentId, editText: currentText } = editingRef.current;
-      if (e.key === 'Escape' && currentId) {
-        state.updateAnnotation(currentId, currentText);
-        setEditingPinId(null);
+      const { editingPinId: currentId, editText: currentText, openThreadPinId: openThreadId } = editingRef.current;
+      if (e.key === 'Escape' && (currentId || openThreadId)) {
+        if (currentId) {
+          state.updateAnnotation(currentId, currentText);
+          setEditingPinId(null);
+        }
+        setOpenThreadPinId(null);
+        setOpenThreadPinKey(null);
         setHoveredPinId(null);
         setHoveredPinKey(null);
       }
@@ -126,6 +139,8 @@ export function CommentPins() {
     if (prevPathRef.current !== currentPath) {
       prevPathRef.current = currentPath;
       setEditingPinId(null);
+      setOpenThreadPinId(null);
+      setOpenThreadPinKey(null);
       setHoveredPinId(null);
       setHoveredPinKey(null);
       setEditText('');
@@ -282,6 +297,7 @@ export function CommentPins() {
     hasFixedConnectorEndpoint ||
     hoveredPinId !== null ||
     editingPinId !== null ||
+    openThreadPinId !== null ||
     activeDragKey !== null;
 
   if (pinItems.length === 0 && connectors.length === 0 && targetHighlights.length === 0) {
@@ -374,182 +390,273 @@ export function CommentPins() {
         } = item;
         const isDragging = activeDragKey === pinKey;
         const isSnapping = snappingKey === pinKey;
-        const isHovered = hoveredPinId === ann.id || editingPinId === ann.id;
-        const isEditing = editingPinId === ann.id;
+        const isAnswered = hasAgentReply(ann);
+        const isUnread = Boolean(isAnswered && ann.hasUnreadReply);
+        const isThreadOpen = isAnswered && openThreadPinId === ann.id;
+        const isEditing = !isAnswered && editingPinId === ann.id;
+        const isHovered = hoveredPinId === ann.id || isEditing || isThreadOpen;
         const showTooltip =
           !isDragging &&
           activeDragKey !== pinKey &&
           isHovered &&
-          (hoveredPinKey === pinKey || (!hoveredPinKey && isEditing));
+          (isThreadOpen
+            ? openThreadPinKey === pinKey || !openThreadPinKey
+            : hoveredPinKey === pinKey || (!hoveredPinKey && isEditing));
 
-        const isNearTop = viewportY < (isEditing ? 300 : 240);
+        const isNearTop = viewportY < (isEditing || isThreadOpen ? 340 : isAnswered ? 300 : 240);
         const isNearLeft = viewportX < 190;
         const isNearRight = viewportX > (window.innerWidth || 1000) - 200;
 
-        const tooltipPositionStyle: Record<string, string> = {
-          left: isNearLeft ? '-8px' : isNearRight ? 'auto' : '50%',
-          right: isNearRight ? '-8px' : 'auto',
-          transform: isNearLeft || isNearRight ? 'none' : 'translateX(-50%)',
+        const tooltipX = isNearLeft ? x - 23 : isNearRight ? x + 23 : x;
+        const tooltipY = isNearTop ? y + 19 : y - 19;
+        const tooltipTranslateX = isNearLeft ? '0%' : isNearRight ? '-100%' : '-50%';
+        const tooltipTranslateY = isNearTop ? '0%' : '-100%';
+
+        const tooltipPositionStyle: Record<string, string | undefined> = {
+          position: fixed ? 'fixed' : undefined,
+          left: `${tooltipX}px`,
+          top: `${tooltipY}px`,
+          transform:
+            tooltipTranslateX === '0%' && tooltipTranslateY === '0%'
+              ? 'none'
+              : `translate(${tooltipTranslateX}, ${tooltipTranslateY})`,
         };
         const commentPreview = ann.comment
           ? `: ${ann.comment.slice(0, 60)}${ann.comment.length > 60 ? '…' : ''}`
           : '';
+        const statusTag = isUnread ? ' (unread reply)' : isAnswered ? ' (Q&A)' : '';
         const pinAriaLabel = isMulti
-          ? `Pin ${subLabel}, linked to ${multiTotal} elements${commentPreview}`
-          : `Comment pin ${subLabel}${commentPreview}`;
+          ? `Pin ${subLabel}, linked to ${multiTotal} elements${statusTag}${commentPreview}`
+          : `Comment pin ${subLabel}${statusTag}${commentPreview}`;
 
         const closeTooltipAndRestorePinFocus = (saveCurrent: boolean) => {
           if (editingPinId === ann.id && saveCurrent) {
             state.updateAnnotation(ann.id, editText);
           }
           setEditingPinId(null);
+          setOpenThreadPinId(null);
+          setOpenThreadPinKey(null);
           setHoveredPinId(null);
           setHoveredPinKey(null);
           suppressFocusTooltipRef.current = pinKey;
           pinRefs.current[pinKey]?.focus({ preventScroll: true });
         };
 
+        const handleHoverEnter = () => {
+          if (!activeDragKey && !editingPinId && !openThreadPinId) {
+            setHoveredPinId(ann.id);
+            setHoveredPinKey(pinKey);
+          }
+        };
+
+        const handleHoverLeave = () => {
+          if (!activeDragKey && !editingPinId && !openThreadPinId) {
+            setHoveredPinId((prev) => (prev === ann.id ? null : prev));
+            setHoveredPinKey((prev) => (prev === pinKey ? null : prev));
+          }
+        };
+
         return (
           <div
             key={pinKey}
             ref={(el) => {
-              pinRefs.current[pinKey] = el;
+              groupRefs.current[pinKey] = el;
             }}
-            role="button"
-            tabIndex={0}
-            aria-expanded={showTooltip}
-            aria-label={pinAriaLabel}
-            class={[
-              've-pin',
-              isMulti ? 've-pin-multi' : '',
-              isDragging ? 've-dragging' : '',
-              isSnapping ? 've-snapping' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            style={{
-              position: fixed ? 'fixed' : undefined,
-              left: `${x}px`,
-              top: `${y}px`,
-            }}
-            onPointerDown={(e) => {
-              startPinDrag(e, {
-                pinKey,
-                pinEl: e.currentTarget as HTMLElement,
-              });
-            }}
-            onFocus={(e) => {
-              if (e.target !== e.currentTarget) return;
-              if (suppressFocusTooltipRef.current === pinKey) {
-                suppressFocusTooltipRef.current = null;
-                return;
-              }
-              if (!activeDragKey && !editingPinId) {
-                setHoveredPinId(ann.id);
-                setHoveredPinKey(pinKey);
-              }
-            }}
+            class="ve-pin-group"
+            onMouseEnter={handleHoverEnter}
+            onMouseLeave={handleHoverLeave}
             onBlur={(e) => {
               const nextFocused = e.relatedTarget as Node | null;
               if (nextFocused && e.currentTarget.contains(nextFocused)) {
                 return;
               }
-              if (!activeDragKey && !editingPinId) {
+              if (!activeDragKey && !editingPinId && !openThreadPinId) {
                 setHoveredPinId((prev) => (prev === ann.id ? null : prev));
                 setHoveredPinKey((prev) => (prev === pinKey ? null : prev));
               }
             }}
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget) return;
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
+          >
+            <div
+              ref={(el) => {
+                pinRefs.current[pinKey] = el;
+              }}
+              role="button"
+              tabIndex={0}
+              aria-expanded={showTooltip}
+              aria-label={pinAriaLabel}
+              class={[
+                've-pin',
+                isMulti ? 've-pin-multi' : '',
+                isAnswered ? 've-pin-answered' : '',
+                isUnread ? 've-pin-unread' : '',
+                isThreadOpen ? 've-pin-open' : '',
+                isDragging ? 've-dragging' : '',
+                isSnapping ? 've-snapping' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              style={{
+                position: fixed ? 'fixed' : undefined,
+                left: `${x}px`,
+                top: `${y}px`,
+              }}
+              onPointerDown={(e) => {
+                startPinDrag(e, {
+                  pinKey,
+                  pinEl: e.currentTarget as HTMLElement,
+                });
+              }}
+              onFocus={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (suppressFocusTooltipRef.current === pinKey) {
+                  suppressFocusTooltipRef.current = null;
+                  return;
+                }
+                if (!activeDragKey && !editingPinId && !openThreadPinId) {
+                  setHoveredPinId(ann.id);
+                  setHoveredPinKey(pinKey);
+                }
+              }}
+              onBlur={(e) => {
+                const nextFocused = e.relatedTarget as Node | null;
+                if (nextFocused && groupRefs.current[pinKey]?.contains(nextFocused)) {
+                  return;
+                }
+                if (!activeDragKey && !editingPinId && !openThreadPinId) {
+                  setHoveredPinId((prev) => (prev === ann.id ? null : prev));
+                  setHoveredPinKey((prev) => (prev === pinKey ? null : prev));
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (isAnswered) {
+                    if (openThreadPinId === ann.id) {
+                      setOpenThreadPinId(null);
+                      setOpenThreadPinKey(null);
+                      setHoveredPinId(null);
+                      setHoveredPinKey(null);
+                    } else {
+                      if (editingPinId) {
+                        state.updateAnnotation(editingPinId, editText);
+                        setEditingPinId(null);
+                      }
+                      setHoveredPinId(ann.id);
+                      setHoveredPinKey(pinKey);
+                      setOpenThreadPinId(ann.id);
+                      setOpenThreadPinKey(pinKey);
+                      state.markAnnotationRead(ann.id);
+                    }
+                    return;
+                  }
+                  if (editingPinId === ann.id) {
+                    state.updateAnnotation(ann.id, editText);
+                    setEditingPinId(null);
+                  } else {
+                    if (editingPinId) {
+                      state.updateAnnotation(editingPinId, editText);
+                    }
+                    setOpenThreadPinId(null);
+                    setOpenThreadPinKey(null);
+                    setHoveredPinId(ann.id);
+                    setHoveredPinKey(pinKey);
+                    setEditingPinId(ann.id);
+                    setEditText(ann.comment);
+                  }
+                  return;
+                }
+                if (e.key === 'Escape') {
+                  if (isHovered || isEditing || isThreadOpen) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    closeTooltipAndRestorePinFocus(false);
+                  }
+                  return;
+                }
+                const pins = anchorRef.current
+                  ? (Array.from(anchorRef.current.querySelectorAll('.ve-pin')) as HTMLElement[])
+                  : [];
+                handleRovingArrowKey(e, pins, {
+                  orientation: 'both',
+                  loop: true,
+                  currentEl: e.currentTarget as HTMLElement,
+                  onFocusChange: (nextEl) => {
+                    nextEl.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+                  },
+                });
+              }}
+              onMouseEnter={handleHoverEnter}
+              onClick={(e) => {
                 e.stopPropagation();
+                if (consumeSuppressedClick(pinKey)) {
+                  e.preventDefault();
+                  return;
+                }
+                if (isAnswered) {
+                  if (openThreadPinId === ann.id) {
+                    setOpenThreadPinId(null);
+                    setOpenThreadPinKey(null);
+                    setHoveredPinId(null);
+                    setHoveredPinKey(null);
+                  } else {
+                    if (editingPinId) {
+                      state.updateAnnotation(editingPinId, editText);
+                      setEditingPinId(null);
+                    }
+                    setHoveredPinId(ann.id);
+                    setHoveredPinKey(pinKey);
+                    setOpenThreadPinId(ann.id);
+                    setOpenThreadPinKey(pinKey);
+                    state.markAnnotationRead(ann.id);
+                  }
+                  return;
+                }
                 if (editingPinId === ann.id) {
                   state.updateAnnotation(ann.id, editText);
                   setEditingPinId(null);
+                  setHoveredPinId(null);
+                  setHoveredPinKey(null);
                 } else {
                   if (editingPinId) {
                     state.updateAnnotation(editingPinId, editText);
                   }
+                  setOpenThreadPinId(null);
+                  setOpenThreadPinKey(null);
                   setHoveredPinId(ann.id);
                   setHoveredPinKey(pinKey);
                   setEditingPinId(ann.id);
                   setEditText(ann.comment);
                 }
-                return;
-              }
-              if (e.key === 'Escape') {
-                if (isHovered || isEditing) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  closeTooltipAndRestorePinFocus(false);
-                }
-                return;
-              }
-              const pins = anchorRef.current
-                ? (Array.from(anchorRef.current.querySelectorAll('.ve-pin')) as HTMLElement[])
-                : [];
-              handleRovingArrowKey(e, pins, {
-                orientation: 'both',
-                loop: true,
-                currentEl: e.currentTarget as HTMLElement,
-                onFocusChange: (nextEl) => {
-                  nextEl.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-                },
-              });
-            }}
-            onMouseEnter={() => {
-              if (!activeDragKey && !editingPinId) {
-                setHoveredPinId(ann.id);
-                setHoveredPinKey(pinKey);
-              }
-            }}
-            onMouseLeave={() => {
-              if (!activeDragKey && !editingPinId) {
-                setHoveredPinId(null);
-                setHoveredPinKey(null);
-              }
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (consumeSuppressedClick(pinKey)) {
-                e.preventDefault();
-                return;
-              }
-              if (editingPinId === ann.id) {
-                state.updateAnnotation(ann.id, editText);
-                setEditingPinId(null);
-                setHoveredPinId(null);
-                setHoveredPinKey(null);
-              } else {
-                if (editingPinId) {
-                  state.updateAnnotation(editingPinId, editText);
-                }
-                setHoveredPinId(ann.id);
-                setHoveredPinKey(pinKey);
-                setEditingPinId(ann.id);
-                setEditText(ann.comment);
-              }
-            }}
-            onMouseDown={(e) => {
-              e.stopPropagation();
-            }}
-          >
-            <GlassChrome />
-            <span class="ve-pin-label">{subLabel}</span>
-            {isMulti && (
-              <span class="ve-pin-link-badge" title={`Linked to ${multiTotal} elements`} aria-hidden="true">
-                <svg width="7" height="7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                </svg>
-              </span>
-            )}
+              }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+              }}
+            >
+              <GlassChrome />
+              <span class="ve-pin-label">{subLabel}</span>
+              {isMulti && (
+                <span class="ve-pin-link-badge" title={`Linked to ${multiTotal} elements`} aria-hidden="true">
+                  <svg width="7" height="7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                  </svg>
+                </span>
+              )}
+              {isAnswered && (
+                <span
+                  class={`ve-pin-reply-badge ${isUnread ? 'is-unread' : ''} ${isMulti ? 'is-offset' : ''}`}
+                  title={isUnread ? 'Unread agent reply' : 'Agent replied'}
+                  aria-hidden="true"
+                />
+              )}
+            </div>
             {showTooltip && (
               <div
                 role="dialog"
                 aria-label={`Comment pin ${subLabel}`}
-                class={`ve-pin-tooltip ${isNearTop ? 've-pin-tooltip-below' : 've-pin-tooltip-above'}`}
+                class={`ve-pin-tooltip ${isAnswered ? 've-pin-tooltip--thread' : ''} ${isNearTop ? 've-pin-tooltip-below' : 've-pin-tooltip-above'}`}
                 style={tooltipPositionStyle}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
@@ -561,30 +668,63 @@ export function CommentPins() {
                 onClick={(e) => e.stopPropagation()}
                 onMouseDown={(e) => e.stopPropagation()}
               >
-                <GlassChrome />
+                {!isAnswered && <GlassChrome />}
                 <div class="ve-pin-tooltip-header">
-                  <strong class="ve-pin-tooltip-title">
-                    {isMulti
-                      ? `Pin #${subLabel} • Linked (${multiTotal} elements)`
-                      : `Pin #${annIdx + 1} ${ann.selectedText ? '• Text' : ''}`}
-                  </strong>
+                  {isAnswered ? (
+                    <div class="ve-thread-header-pill">
+                      <GlassChrome />
+                      <span class="ve-thread-pill-label">
+                        Pin #{isMulti ? subLabel : annIdx + 1}
+                      </span>
+                    </div>
+                  ) : (
+                    <strong class="ve-pin-tooltip-title">
+                      {isMulti
+                        ? `Pin #${subLabel} • Linked (${multiTotal} elements)`
+                        : `Pin #${annIdx + 1}${ann.selectedText ? ' • Text' : ''}`}
+                    </strong>
+                  )}
                   <div class="ve-pin-tooltip-actions">
-                    {!isEditing && (
+                    {isAnswered ? (
                       <button
                         type="button"
-                        class="ve-pin-tooltip-edit-btn"
-                        aria-label={`Edit comment pin ${subLabel}`}
+                        class="ve-pin-tooltip-expand-btn"
+                        aria-label={`Open pin ${subLabel} thread in side panel`}
                         onClick={(e) => {
                           e.stopPropagation();
-                          setEditingPinId(ann.id);
-                          setEditText(ann.comment);
+                          setOpenThreadPinId(null);
+                          setOpenThreadPinKey(null);
+                          setHoveredPinId(null);
+                          setHoveredPinKey(null);
+                          state.openThreadPanel(ann.id);
                         }}
-                        title="Edit comment"
+                        title="Open in Thread Panel"
                       >
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <polyline points="15 3 21 3 21 9" />
+                          <polyline points="9 21 3 21 3 15" />
+                          <line x1="21" y1="3" x2="14" y2="10" />
+                          <line x1="3" y1="21" x2="10" y2="14" />
                         </svg>
                       </button>
+                    ) : (
+                      !isEditing && (
+                        <button
+                          type="button"
+                          class="ve-pin-tooltip-edit-btn"
+                          aria-label={`Edit comment pin ${subLabel}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingPinId(ann.id);
+                            setEditText(ann.comment);
+                          }}
+                          title="Edit comment"
+                        >
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                          </svg>
+                        </button>
+                      )
                     )}
                     <button
                       type="button"
@@ -592,10 +732,18 @@ export function CommentPins() {
                       aria-label={`Resolve comment pin ${subLabel}`}
                       onClick={(e) => {
                         e.stopPropagation();
-                        state.deleteAnnotation(ann.id);
+                        if (isAnswered) {
+                          state.resolveAnnotation(ann.id);
+                        } else {
+                          state.deleteAnnotation(ann.id);
+                        }
                         if (editingPinId === ann.id) setEditingPinId(null);
+                        if (openThreadPinId === ann.id) {
+                          setOpenThreadPinId(null);
+                          setOpenThreadPinKey(null);
+                        }
                       }}
-                      title="Resolve and delete comment"
+                      title={isAnswered ? 'Resolve Q&A thread' : 'Resolve and delete comment'}
                     >
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polyline points="20 6 9 17 4 12" />
@@ -604,13 +752,50 @@ export function CommentPins() {
                   </div>
                 </div>
 
-                {ann.selectedText && (
-                  <div class="ve-pin-tooltip-quote">
-                    "{ann.selectedText}"
-                  </div>
-                )}
+                {ann.selectedText &&
+                  (isAnswered ? (
+                    <div class="ve-thread-quote-card">
+                      <GlassChrome />
+                      <span class="ve-thread-quote-text">"{ann.selectedText}"</span>
+                    </div>
+                  ) : (
+                    <div class="ve-pin-tooltip-quote">
+                      "{ann.selectedText}"
+                    </div>
+                  ))}
 
-                {isEditing ? (
+                {isAnswered ? (
+                  <div class="ve-pin-thread-wrap">
+                    <CommentThreadMessages
+                      annotation={ann}
+                      compact
+                      floatingGlass
+                      maxVisibleMessages={3}
+                      onShowEarlier={() => {
+                        setOpenThreadPinId(null);
+                        setOpenThreadPinKey(null);
+                        setHoveredPinId(null);
+                        setHoveredPinKey(null);
+                        state.openThreadPanel(ann.id);
+                      }}
+                      reviewMode={state.reviewMode}
+                      sessionStatus={state.sessionStatus}
+                    />
+                    {isThreadOpen && (
+                      <CommentFollowUpComposer
+                        compact
+                        floatingGlass
+                        reviewMode={state.reviewMode}
+                        sessionStatus={state.sessionStatus}
+                        hasQueuedFollowUp={isAnnotationAwaitingAgent(ann)}
+                        onSend={(msg) => state.addAnnotationFollowUp(ann.id, msg)}
+                        onSubmitBatch={() => void state.submitBatch()}
+                        onEscape={() => closeTooltipAndRestorePinFocus(false)}
+                        autoFocus
+                      />
+                    )}
+                  </div>
+                ) : isEditing ? (
                   <div class="ve-pin-edit-stack">
                     <EditCommentTextarea
                       value={editText}

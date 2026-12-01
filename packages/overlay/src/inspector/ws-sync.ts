@@ -1,6 +1,8 @@
 import {
   API_ROUTES,
   AgentReply,
+  CommentAnnotation,
+  CommentThreadMessage,
   ElementVariantSet,
   HookLeaseStatus,
   ReviewMode,
@@ -38,6 +40,9 @@ export interface WsSyncHandlers {
   onSyncVariants: (sets: ElementVariantSet[]) => void;
   onProposeVariants: (variantSet: ElementVariantSet) => void;
   onSupersedeVariants: (variantSet: ElementVariantSet) => void;
+  onSyncThreads: (threads: CommentAnnotation[]) => void;
+  onCommentReply: (payload: { annotation: CommentAnnotation; reply?: CommentThreadMessage }) => void;
+  onCommentResolved: (payload: { annotationId: string }) => void;
   onReloadPage: (payload: ReloadPagePayload) => void;
 }
 
@@ -135,6 +140,19 @@ export class WsSyncClient {
             case 'SUPERSEDE_VARIANTS':
               if (data.payload?.id) {
                 this.handlers.onSupersedeVariants(data.payload);
+              }
+              break;
+            case 'SYNC_THREADS':
+              this.handlers.onSyncThreads(Array.isArray(data.payload) ? data.payload : []);
+              break;
+            case 'COMMENT_REPLY':
+              if (data.payload?.annotation?.id) {
+                this.handlers.onCommentReply(data.payload);
+              }
+              break;
+            case 'COMMENT_RESOLVED':
+              if (data.payload?.annotationId) {
+                this.handlers.onCommentResolved(data.payload);
               }
               break;
             case 'CAPTURE_REQUEST':

@@ -17,7 +17,9 @@ import {
 import { STORAGE_KEYS } from '@visual-edit/core';
 import { LiquidGlassDefs } from '../inspector/liquid-glass-defs.js';
 import { DockMenu } from '../inspector/dock-menu.js';
+import { CommentPins } from '../inspector/comment-pins.js';
 import { EditReviewDrawer } from '../drawer/edit-review-drawer.js';
+import { ThreadPanel } from '../drawer/thread-panel.js';
 import { OverlayRoot } from '../overlay-root.js';
 import { OverlayStateManager } from '../inspector/state.js';
 import { LIQUID_GLASS_BASE_CSS } from '../inspector/styles/liquid-glass-base.css.js';
@@ -262,6 +264,14 @@ describe('OverlayStateManager liquid glass state', () => {
       )?.[0] ?? '';
     expect(pinSurfaceRule).not.toBe('');
     expect(pinSurfaceRule).not.toContain('radial-gradient');
+    const pinHoverRule =
+      LIQUID_GLASS_CSS.match(
+        /\.ve-root\.ve-glass-liquid \.ve-pin:hover,\s*\.ve-root\.ve-glass-liquid \.ve-pin\.ve-pin-multi:hover\s*\{[\s\S]*?\}/
+      )?.[0] ?? '';
+    expect(pinHoverRule).toContain('scale(1.07)');
+    expect(LIQUID_GLASS_CSS).toMatch(/\.ve-root\.ve-glass-liquid\s+\.ve-pin:active\s*\{[^}]*scale\(0\.95\)/);
+    expect(LIQUID_GLASS_CSS).not.toContain('inset-block-end: 34px');
+    expect(LIQUID_GLASS_CSS).not.toContain('inset-block-start: 34px');
     expect(LIQUID_GLASS_CSS).toContain('@keyframes veLiquidTapGlow');
     expect(LIQUID_GLASS_CSS).toContain('@keyframes veLiquidSheenSweep');
     expect(LIQUID_GLASS_CSS).toContain('var(--ve-rim-angle, 135deg)');
@@ -505,6 +515,10 @@ describe('liquid-glass performance optimizations', () => {
       expect(warmedIds).toContain('lux-glass-dock');
       expect(warmedIds).toContain('lux-glass-toolbar');
       expect(warmedIds).toContain('lux-glass-drawer');
+      expect(warmedIds).toContain('lux-glass-thread-card');
+      const threadCardFilter = shadowRoot!.querySelector('#lux-glass-thread-card');
+      expect(threadCardFilter).not.toBeNull();
+      expect(threadCardFilter!.getAttribute('filterUnits')).toBe('objectBoundingBox');
     } finally {
       Object.defineProperty(window, 'requestIdleCallback', {
         value: origRequestIdle,
@@ -607,6 +621,49 @@ describe('liquid-glass performance optimizations', () => {
     }
   });
 
+  it('useLiquidGlassMotion ignores pointerdown inside pin tooltips so clicking comments does not pulse the ancestor pin', async () => {
+    hostEl = document.createElement('div');
+    shadowRoot = hostEl.attachShadow({ mode: 'open' });
+    document.body.appendChild(hostEl);
+
+    function PinPulseHarness() {
+      useLiquidGlassMotion(shadowRoot, true);
+      return h(
+        'div',
+        { class: 've-pin', role: 'button' },
+        h('span', { class: 've-pin-label' }, '1'),
+        h(
+          'div',
+          { class: 've-pin-tooltip', role: 'dialog' },
+          h('div', { class: 've-pin-tooltip-body' }, 'Edit comment')
+        )
+      );
+    }
+
+    await act(() => {
+      render(h(PinPulseHarness, {}), shadowRoot!);
+    });
+
+    const pin = shadowRoot!.querySelector('.ve-pin') as HTMLElement;
+    const tooltipBody = shadowRoot!.querySelector('.ve-pin-tooltip-body') as HTMLElement;
+    expect(pin).not.toBeNull();
+    expect(tooltipBody).not.toBeNull();
+
+    await act(() => {
+      tooltipBody.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, clientX: 50, clientY: 50 })
+      );
+    });
+    expect(pin.dataset.vePulse).toBeUndefined();
+
+    await act(() => {
+      pin.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, clientX: 15, clientY: 15 })
+      );
+    });
+    expect(pin.dataset.vePulse).toBe('true');
+  });
+
   it('SVG optical backdrop-filter rules are at least as specific as earlier fallback blur rules for every surface', () => {
     interface BackdropRule {
       selector: string;
@@ -651,6 +708,14 @@ describe('liquid-glass performance optimizations', () => {
       { suffix: '.ve-pin-tooltip > .ve-glass-surface', filterId: 'lux-glass-tooltip' },
       { suffix: '.ve-voice-pin-tooltip > .ve-glass-surface', filterId: 'lux-glass-tooltip' },
       { suffix: '.ve-update-popover > .ve-glass-surface', filterId: 'lux-glass-tooltip' },
+      ...[
+        '.ve-thread-msg--floating > .ve-glass-surface',
+        '.ve-thread-list-item > .ve-glass-surface',
+        '.ve-thread-input-shell > .ve-glass-surface',
+        '.ve-thread-empty-card > .ve-glass-surface',
+        '.ve-thread-quote-card > .ve-glass-surface',
+        '.ve-thread-screenshot-card > .ve-glass-surface',
+      ].map((suffix) => ({ suffix, filterId: 'lux-glass-thread-card' })),
       { suffix: '.ve-dock-focus-pill', filterId: 'lux-glass-focus' },
       { suffix: '.ve-dock-item.ve-active', filterId: 'lux-glass-bubble' },
       { suffix: '.ve-mode-pill.ve-active', filterId: 'lux-glass-pill-active' },
@@ -662,6 +727,7 @@ describe('liquid-glass performance optimizations', () => {
         '.ve-shortcuts-reset-btn',
         '.ve-update-pill',
         '.ve-update-copy-btn',
+        '.ve-thread-submit-btn',
         '.ve-card-save-btn',
         '.ve-card-pill-btn',
         '.ve-composer-snap-btn',
@@ -671,18 +737,25 @@ describe('liquid-glass performance optimizations', () => {
         '.ve-variant-change-btn',
         '.ve-voice-done-btn',
         '.ve-mode-pill:not(.ve-active)',
+        '.ve-thread-header-pill > .ve-glass-surface',
+        '.ve-thread-pin-btn > .ve-glass-surface',
+        '.ve-pin-thread-more-btn > .ve-glass-surface',
       ].map((suffix) => ({ suffix, filterId: 'lux-glass-btn' })),
       ...[
         '.ve-close-btn',
         '.ve-shortcuts-btn',
         '.ve-card-icon-btn',
         '.ve-pin-tooltip-edit-btn',
+        '.ve-pin-tooltip-expand-btn',
         '.ve-pin-tooltip-resolve-btn',
+        '.ve-thread-icon-btn',
+        '.ve-thread-send-btn',
         '.ve-variant-delete-btn',
         '.ve-variant-close-btn',
         '.ve-voice-cancel-btn',
         '.ve-composer-screenshot-detach',
         '.ve-mini-btn.ve-icon-btn',
+        '.ve-btn.ve-footer-btn',
       ].map((suffix) => ({ suffix, filterId: 'lux-glass-btn-icon' })),
     ];
 
@@ -909,6 +982,168 @@ describe('liquid-glass performance optimizations', () => {
         Object.defineProperty(globalThis, 'localStorage', origLocalStorage);
         Object.defineProperty(window, 'localStorage', origLocalStorage);
       }
+      OverlayStateManager.resetInstance();
+    }
+  });
+
+  it('supports hybrid pin Q&A inline popover, follow-up reply, ThreadPanel expand, and conditional dock icon resolve flow', async () => {
+    OverlayStateManager.resetInstance();
+    OverlayStateManager.setWorkbenchMode(true);
+    hostEl = document.createElement('div');
+    shadowRoot = hostEl.attachShadow({ mode: 'open' });
+    const card = document.createElement('section');
+    card.id = 'qa-target-card';
+    card.textContent = 'Target Section';
+    card.getBoundingClientRect = () =>
+      ({
+        x: 120,
+        y: 160,
+        top: 160,
+        left: 120,
+        right: 420,
+        bottom: 280,
+        width: 300,
+        height: 120,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    document.body.append(hostEl, card);
+
+    const renderHybrid = () =>
+      h(
+        'div',
+        { class: 've-root ve-glass-liquid' },
+        h(CommentPins, {}),
+        h(DockMenu, {}),
+        h(ThreadPanel, {})
+      );
+
+    try {
+      const state = OverlayStateManager.getInstance();
+      state.isDockMenuOpen = true;
+      state.reviewMode = 'batch';
+      state.annotations = [
+        {
+          id: 'ann_hybrid_1',
+          timestamp: Date.now() - 60_000,
+          type: 'element',
+          targetSelector: '#qa-target-card',
+          bounds: { x: 120, y: 160, width: 300, height: 120 },
+          pathname: state.getCurrentPathname(),
+          comment: 'Why does this card use uppercase labels?',
+          answeredAt: Date.now() - 10_000,
+          hasUnreadReply: true,
+          thread: [
+            {
+              id: 'msg_hybrid_a1',
+              author: 'agent',
+              agentId: 'LUX Agent',
+              timestamp: Date.now() - 10_000,
+              message: 'Uppercase headers follow `section-eyebrow` spacing.',
+            },
+          ],
+        },
+      ];
+
+      await act(() => {
+        render(renderHybrid(), shadowRoot!);
+      });
+
+      const pin = shadowRoot!.querySelector('.ve-pin') as HTMLElement | null;
+      expect(pin).not.toBeNull();
+      expect(pin!.querySelector('.ve-pin-reply-badge.is-unread')).not.toBeNull();
+      expect(shadowRoot!.querySelector('.ve-dock-thread-badge')).not.toBeNull();
+
+      // Clicking answered pin opens inline Q&A tooltip with follow-up input and marks read
+      await act(() => {
+        pin!.click();
+      });
+
+      expect(state.getUnreadThreadCount()).toBe(0);
+      const inlineTooltip = shadowRoot!.querySelector('.ve-pin-tooltip--thread') as HTMLElement | null;
+      expect(inlineTooltip).not.toBeNull();
+      expect(inlineTooltip!.querySelector(':scope > .ve-glass-surface')).toBeNull();
+      expect(inlineTooltip!.querySelectorAll('.ve-thread-msg--floating')).toHaveLength(2);
+      expect(inlineTooltip!.textContent).toContain('Why does this card use uppercase labels?');
+      expect(inlineTooltip!.textContent).toContain('section-eyebrow');
+
+      // Send an inline follow-up inside the pin popover
+      const inlineTextarea = inlineTooltip!.querySelector('.ve-thread-input') as HTMLTextAreaElement | null;
+      const sendBtn = inlineTooltip!.querySelector('.ve-thread-send-btn') as HTMLButtonElement | null;
+      expect(inlineTextarea).not.toBeNull();
+      expect(sendBtn).not.toBeNull();
+
+      await act(() => {
+        inlineTextarea!.value = 'Can we keep Sentence case instead?';
+        inlineTextarea!.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(() => {
+        sendBtn!.click();
+      });
+
+      expect(state.annotations[0].thread).toHaveLength(2);
+      expect(state.annotations[0].thread![1].message).toBe('Can we keep Sentence case instead?');
+
+      // Adding a 4th total turn in inline pin collapses older messages into an expander pill
+      await act(() => {
+        state.addAnnotationFollowUp('ann_hybrid_1', 'Also tighten top padding?');
+      });
+      const moreBtn = shadowRoot!.querySelector('.ve-pin-thread-more-btn') as HTMLButtonElement | null;
+      expect(moreBtn).not.toBeNull();
+      expect(moreBtn!.textContent).toContain('↑ 2 earlier');
+      expect(inlineTooltip!.querySelectorAll('.ve-thread-msg--floating')).toHaveLength(2);
+
+      // Expand from inline pin popover into the dedicated free-floating Thread Panel
+      const expandBtn = shadowRoot!.querySelector('.ve-pin-tooltip-expand-btn') as HTMLButtonElement | null;
+      expect(expandBtn).not.toBeNull();
+      await act(() => {
+        expandBtn!.click();
+      });
+
+      expect(state.isThreadPanelOpen).toBe(true);
+      expect(state.activeThreadId).toBe('ann_hybrid_1');
+      const threadDrawer = shadowRoot!.querySelector('.ve-thread-drawer') as HTMLElement | null;
+      expect(threadDrawer).not.toBeNull();
+      expect(threadDrawer!.classList.contains('ve-drawer')).toBe(false);
+      expect(threadDrawer!.querySelector(':scope > .ve-glass-surface')).toBeNull();
+      expect(threadDrawer!.textContent).toContain('Can we keep Sentence case instead?');
+      expect(threadDrawer!.textContent).toContain('Also tighten top padding?');
+      // Each floating island owns its own decoupled GlassChrome surface
+      const floatingBubbles = Array.from(threadDrawer!.querySelectorAll('.ve-thread-msg--floating'));
+      expect(floatingBubbles).toHaveLength(4);
+      for (const bubble of floatingBubbles) {
+        expect(bubble.querySelector(':scope > .ve-glass-surface')).not.toBeNull();
+      }
+      expect(threadDrawer!.querySelector('.ve-thread-input-shell > .ve-glass-surface')).not.toBeNull();
+      expect(threadDrawer!.querySelector('.ve-thread-pin-btn > .ve-glass-surface')).not.toBeNull();
+      // Verify zero nested buttons exist inside thread UI
+      expect(threadDrawer!.querySelectorAll('button button')).toHaveLength(0);
+
+      // Navigate Back to All Threads list view and verify zero nested buttons there too
+      const backBtn = threadDrawer!.querySelector('[aria-label="All threads"]') as HTMLButtonElement | null;
+      expect(backBtn).not.toBeNull();
+      await act(() => {
+        backBtn!.click();
+      });
+      expect(state.activeThreadId).toBeNull();
+      expect(threadDrawer!.querySelector('.ve-thread-header-pill > .ve-glass-surface')).not.toBeNull();
+      const listItem = shadowRoot!.querySelector('.ve-thread-list-item') as HTMLElement | null;
+      expect(listItem).not.toBeNull();
+      expect(listItem!.querySelector(':scope > .ve-glass-surface')).not.toBeNull();
+      expect(listItem!.querySelectorAll('button button')).toHaveLength(0);
+
+      // Resolve the thread from the list -> removes pin, closes panel, hides conditional dock Threads icon
+      const resolveBtn = listItem!.querySelector('.ve-thread-list-resolve-btn') as HTMLButtonElement | null;
+      expect(resolveBtn).not.toBeNull();
+      await act(() => {
+        resolveBtn!.click();
+      });
+
+      expect(state.annotations).toHaveLength(0);
+      expect(state.isThreadPanelOpen).toBe(false);
+      expect(shadowRoot!.querySelector('.ve-thread-drawer')).toBeNull();
+      expect(shadowRoot!.querySelector('.ve-dock-thread-badge')).toBeNull();
+    } finally {
+      OverlayStateManager.setWorkbenchMode(false);
       OverlayStateManager.resetInstance();
     }
   });

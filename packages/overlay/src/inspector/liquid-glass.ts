@@ -580,7 +580,7 @@ export function clearLiquidGlassMapCache(): void {
 }
 
 const GLASS_SURFACE_SELECTOR =
-  '.ve-launcher-btn, .ve-dock-menu, .ve-toolbar, .ve-drawer, .ve-comment-popover, .ve-variant-switcher-bar, .ve-pin-tooltip, .ve-pin, .ve-voice-pin';
+  '.ve-launcher-btn, .ve-dock-menu, .ve-toolbar, .ve-drawer, .ve-comment-popover, .ve-variant-switcher-bar, .ve-pin-tooltip, .ve-pin, .ve-voice-pin, .ve-thread-msg--floating, .ve-thread-list-item, .ve-thread-input-shell, .ve-thread-header-pill, .ve-thread-pin-btn, .ve-pin-thread-more-btn';
 
 const INTERACTIVE_GLASS_SELECTOR =
   '.ve-dock-item, .ve-launcher-btn, .ve-btn, .ve-mini-btn, .ve-tab-btn, .ve-mode-pill, .ve-variant-option-btn, .ve-pin, .ve-voice-pin';
@@ -798,6 +798,12 @@ export function useLiquidGlassMotion(
       const target = e.target as HTMLElement | null;
       const control = target?.closest?.(INTERACTIVE_GLASS_SELECTOR) as HTMLElement | null;
       if (!control) return;
+      if (
+        (control.classList.contains('ve-pin') || control.classList.contains('ve-voice-pin')) &&
+        target?.closest?.('.ve-pin-tooltip, .ve-voice-pin-tooltip')
+      ) {
+        return;
+      }
 
       const rect = control.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {

@@ -170,7 +170,7 @@ function formatPendingReviewContent(
   const summary = formatBatchSummary(batch);
   const nextCursor = batch.latestCursor ?? options.latestCursor ?? 0;
   const revHash = batch.revisionHash || '';
-  const nextStepHint = `\n\n### Next Steps for Agent\n- Apply the requested code changes to the project files (or propose interactive choices via \`lux_propose_variants\`).\n- To visually verify changes in the live browser, call \`lux_capture_visual\`.\n- When finished, call \`lux_resolve_review\` with \`sessionId: "${batch.id}"\` and \`expectedHash: "${revHash}"\`.\n- To wait for follow-up browser feedback over MCP, call \`lux_wait_for_feedback\` with \`afterCursor: ${nextCursor}\`.`;
+  const nextStepHint = `\n\n### Next Steps for Agent\n- Apply the requested code changes to the project files (or propose interactive choices via \`lux_propose_variants\`).\n- To answer a question directly on a comment pin (without closing it), call \`lux_reply_to_comment({ annotationId, message })\` using the pin's \`id: ...\`.\n- To visually verify changes in the live browser, call \`lux_capture_visual\`.\n- When code changes are finished, call \`lux_resolve_review\` with \`sessionId: "${batch.id}"\` and \`expectedHash: "${revHash}"\`.\n- To wait for follow-up browser feedback over MCP, call \`lux_wait_for_feedback\` with \`afterCursor: ${nextCursor}\`.`;
 
   const { imageItems, sanitizedBatch } = extractBatchImagesAndSanitize({
     ...batch,
@@ -590,6 +590,101 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
     resolveReviewParams,
     WRITE_IDEMPOTENT_ANNOTATIONS,
     resolveReviewHandler
+  );
+
+  server.tool(
+    'lux_reply_to_comment',
+    'Reply directly to a pinned comment with an answer or clarification. The Q&A thread stays attached to the pin until the user resolves it.',
+    {
+      annotationId: z
+        .string()
+        .min(1)
+        .describe('Comment pin ID (listed as `id: ...` in the batch summary) to attach the reply to'),
+      message: z
+        .string()
+        .min(1)
+        .describe('Your answer or follow-up reply to attach to the comment pin'),
+      sessionId: z.string().optional().describe('Optional session ID containing the comment pin'),
+      agentId: z.string().optional().describe('Optional author name displayed on the reply (default: LUX Agent)'),
+      workspaceDir: z.string().optional().describe('Absolute path to project workspace directory'),
+      serverUrl: z.string().optional().describe('URL of running lux server'),
+    },
+    WRITE_IDEMPOTENT_ANNOTATIONS,
+    async ({ annotationId, message, sessionId, agentId, workspaceDir, serverUrl }) => {
+      const store = bridge.resolveEventStore(workspaceDir);
+      const targetUrl = bridge.resolveTargetServerUrl({ workspaceDir, serverUrl });
+
+      if (targetUrl) {
+        try {
+          const res = await fetch(`${targetUrl}${API_ROUTES.COMMENTS}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'reply',
+              annotationId,
+              message,
+              sessionId,
+              agentId,
+            }),
+            signal: AbortSignal.timeout(800),
+          });
+          if (res.status === 404 || res.status === 400) {
+            const errData = (await res.json().catch(() => ({}))) as { error?: string };
+            return {
+              isError: true,
+              content: [
+                {
+                  type: 'text' as const,
+                  text: errData?.error || `Failed to reply to comment "${annotationId}".`,
+                },
+              ],
+            };
+          }
+          if (res.ok) {
+            const data = (await res.json().catch(() => ({}))) as { sessionRemainingPending?: boolean };
+            const remainderNote = data.sessionRemainingPending
+              ? ' Other edits or comments in this session are still pending — finish those and call `lux_resolve_review` when done.'
+              : ' No remaining pending items in this session; the pin stays open in the browser until the user resolves it.';
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `Attached reply to comment pin "${annotationId}".${remainderNote}`,
+                },
+              ],
+            };
+          }
+        } catch {
+          // Live server unreachable; fall back to local EventStore update below.
+        }
+      }
+
+      const localResult = store.replyToComment({ annotationId, message, agentId, sessionId });
+      if (!localResult.ok) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: 'text' as const,
+              text: localResult.error || `Comment annotation "${annotationId}" not found.`,
+            },
+          ],
+        };
+      }
+
+      const remainderNote = localResult.sessionRemainingPending
+        ? ' Other edits or comments in this session are still pending — finish those and call `lux_resolve_review` when done.'
+        : ' No remaining pending items in this session; the pin stays open until the user resolves it.';
+
+      return {
+        content: [
+          {
+            type: 'text' as const,
+            text: `Attached reply to comment pin "${annotationId}".${remainderNote}`,
+          },
+        ],
+      };
+    }
   );
 
   server.tool(

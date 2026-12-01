@@ -11,6 +11,7 @@ import { handleHooksRoute } from './routes-hooks.js';
 import { handleEditsPostRoute, handlePendingRoute } from './routes-sessions.js';
 import { handleStatusRoute } from './routes-status.js';
 import { handleVariantsRoute } from './routes-variants.js';
+import { handleCommentsRoute } from './routes-comments.js';
 
 export type { ApiRouteContext };
 export { readJsonBody, sendJson };
@@ -79,6 +80,10 @@ export async function handleApiRoute(
 
   if (pathname === API_ROUTES.VARIANTS) {
     return handleVariantsRoute(req, res, url, ctx);
+  }
+
+  if (pathname === API_ROUTES.COMMENTS) {
+    return handleCommentsRoute(req, res, ctx);
   }
 
   if (pathname === API_ROUTES.STATUS) {

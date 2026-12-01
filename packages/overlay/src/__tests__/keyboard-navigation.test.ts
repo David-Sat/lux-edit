@@ -165,7 +165,7 @@ describe('Keyboard Navigation, ARIA, Focus Rings & Custom Hotkeys', () => {
     expect(toolbar).not.toBeNull();
 
     const dockItems = Array.from(toolbar!.querySelectorAll('.ve-dock-item')) as HTMLButtonElement[];
-    expect(dockItems.length).toBe(7);
+    expect(dockItems.length).toBe(6);
 
     dockItems[0].focus();
     expect(shadowRoot.activeElement).toBe(dockItems[0]);
