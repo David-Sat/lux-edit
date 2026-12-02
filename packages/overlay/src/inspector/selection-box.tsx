@@ -3,6 +3,30 @@ import { OverlayStateManager } from './state.js';
 import { resolveSourceLocation } from '../source-locator/index.js';
 import { locateElementRect, useAnchoredOverlaySync } from './pin-position.js';
 
+/**
+ * Matches the target element's computed border radius when rounded, falling back to `6px`.
+ */
+export function resolveHighlightBorderRadius(el: HTMLElement): string {
+  if (typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
+    return '6px';
+  }
+  try {
+    const computed = window.getComputedStyle(el);
+    const hasRoundedCorner = [
+      computed.borderTopLeftRadius,
+      computed.borderTopRightRadius,
+      computed.borderBottomRightRadius,
+      computed.borderBottomLeftRadius,
+    ].some((value) => parseFloat(value) > 0);
+    if (hasRoundedCorner && computed.borderRadius && computed.borderRadius !== '0px') {
+      return computed.borderRadius;
+    }
+  } catch {
+    // Ignore getComputedStyle errors on detached/restricted nodes.
+  }
+  return '6px';
+}
+
 export function SelectionBox() {
   const state = OverlayStateManager.getInstance();
   const { anchorRef, needsDocScrollSyncRef, measureAnchor } = useAnchoredOverlaySync({
@@ -35,17 +59,27 @@ export function SelectionBox() {
     const dim = `${Math.round(pos.rect.width)} × ${Math.round(pos.rect.height)}`;
     const isCommentMode = state.activeTool === 'comment';
     const badgeInside = pos.viewportRect.top < 28 || (!pos.fixed && pos.rect.top < 28);
+    const borderRadius = resolveHighlightBorderRadius(el);
+
+    const boxClasses = [
+      've-highlight-box',
+      isActive ? 've-active' : '',
+      isCommentMode ? 've-comment-mode' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
 
     return (
       <div
         key={`${keyPrefix}_${pos.fixed ? 'fixed' : 'doc'}`}
-        class={`ve-highlight-box ${isActive ? 've-active' : ''} ${isCommentMode ? 've-comment-mode' : ''}`}
+        class={boxClasses}
         style={{
           position: pos.fixed ? 'fixed' : undefined,
           top: `${pos.rect.top}px`,
           left: `${pos.rect.left}px`,
           width: `${pos.rect.width}px`,
           height: `${pos.rect.height}px`,
+          borderRadius,
         }}
       >
         <div class={`ve-badge ${badgeInside ? 've-badge--inside' : ''}`}>

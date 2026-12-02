@@ -945,4 +945,39 @@ export const LIQUID_GLASS_COMPONENTS_CSS = `
     0 6px 16px -2px rgba(0, 0, 0, 0.26);
 }
 
+/* Selection Highlight Frames — Zero-Distortion Luminous Optical Rim */
+.ve-root.ve-glass-liquid .ve-highlight-box:not(.ve-comment-mode)::before,
+.ve-root.ve-glass-liquid .ve-highlight-box.ve-comment-mode.ve-active::before {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(56, 189, 248, 0.55) 24%,
+    transparent 48%,
+    transparent 54%,
+    rgba(56, 189, 248, 0.5) 78%,
+    rgba(255, 255, 255, 0.88) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+.ve-root.ve-glass-liquid .ve-highlight-box.ve-active:not(.ve-comment-mode)::before,
+.ve-root.ve-glass-liquid .ve-highlight-box.ve-comment-mode.ve-active::before {
+  inset: -2px;
+  padding: 2px;
+}
+
 `;
