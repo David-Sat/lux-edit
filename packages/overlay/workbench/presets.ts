@@ -513,6 +513,20 @@ export const WORKBENCH_PRESETS: WorkbenchPreset[] = [
       state.notify();
     },
   },
+  {
+    id: 'selection-comment-hover',
+    group: 'Toolbar & Selection',
+    title: 'Selection: Comment Hover + Target',
+    description: 'Side-by-side Comment mode target selection (#wb-feature-1) and hovered highlight (#wb-feature-2).',
+    apply: (state, doc) => {
+      state.resetForWorkbench();
+      state.isDockMenuOpen = true;
+      state.activeTool = 'comment';
+      state.commentTargetElement = queryEl(doc, '#wb-feature-1');
+      state.hoveredElement = queryEl(doc, '#wb-feature-2');
+      state.notify();
+    },
+  },
 
   // ── Comments & Pins ───────────────────────────────────────────────────────
   {

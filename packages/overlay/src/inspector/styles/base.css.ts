@@ -202,23 +202,43 @@ export const BASE_CSS = `
 .ve-highlight-box {
   position: absolute;
   pointer-events: none;
-  border: 1.5px solid rgba(56, 189, 248, 0.85);
-  background-color: rgba(56, 189, 248, 0.08);
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.3);
+  border: 1.5px solid rgba(2, 132, 199, 0.9);
+  background-color: rgba(14, 165, 233, 0.055);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+    0 0 0 3px rgba(14, 165, 233, 0.14),
+    0 6px 18px -4px rgba(2, 132, 199, 0.28);
   border-radius: 6px;
   transition: border-color 0.08s ease, background-color 0.08s ease, box-shadow 0.08s ease;
   z-index: var(--ve-z-highlight);
 
   &.ve-comment-mode {
-    border: 2px dashed rgba(255, 255, 255, 0.9);
-    background-color: rgba(255, 255, 255, 0.08);
-    box-shadow: 0 0 18px rgba(255, 255, 255, 0.3);
+    border: 2px dashed rgba(2, 132, 199, 0.92);
+    background-color: rgba(14, 165, 233, 0.06);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+      0 0 0 3px rgba(14, 165, 233, 0.14),
+      0 6px 20px -4px rgba(2, 132, 199, 0.28);
   }
 
   &.ve-active {
-    border: 2px solid #ffffff;
-    background-color: rgba(255, 255, 255, 0.12);
-    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.9), 0 0 24px rgba(56, 189, 248, 0.45);
+    border: 2px solid #0284c7;
+    background-color: transparent;
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.8),
+      0 0 0 1px rgba(15, 23, 42, 0.18),
+      0 0 0 4px rgba(14, 165, 233, 0.2),
+      0 8px 24px -4px rgba(2, 132, 199, 0.34);
+  }
+
+  &.ve-comment-mode.ve-active {
+    border: 2px solid #0284c7;
+    background-color: rgba(14, 165, 233, 0.08);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.78),
+      0 0 0 1px rgba(15, 23, 42, 0.18),
+      0 0 0 4px rgba(14, 165, 233, 0.22),
+      0 8px 24px -4px rgba(2, 132, 199, 0.34);
   }
 }
 
@@ -240,6 +260,7 @@ export const BASE_CSS = `
   display: flex;
   align-items: center;
   gap: 4px;
+  z-index: 4;
 }
 
 .ve-badge--inside {

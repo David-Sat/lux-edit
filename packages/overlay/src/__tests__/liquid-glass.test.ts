@@ -16,6 +16,7 @@ import {
 } from '../inspector/liquid-glass.js';
 import { STORAGE_KEYS } from '@visual-edit/core';
 import { LiquidGlassDefs } from '../inspector/liquid-glass-defs.js';
+import { SelectionBox } from '../inspector/selection-box.js';
 import { DockMenu } from '../inspector/dock-menu.js';
 import { CommentPins } from '../inspector/comment-pins.js';
 import { EditReviewDrawer } from '../drawer/edit-review-drawer.js';
@@ -1142,6 +1143,99 @@ describe('liquid-glass performance optimizations', () => {
       expect(state.isThreadPanelOpen).toBe(false);
       expect(shadowRoot!.querySelector('.ve-thread-drawer')).toBeNull();
       expect(shadowRoot!.querySelector('.ve-dock-thread-badge')).toBeNull();
+    } finally {
+      OverlayStateManager.setWorkbenchMode(false);
+      OverlayStateManager.resetInstance();
+    }
+  });
+
+  it('SelectionBox renders zero-distortion luminous frames with adaptive radius across Edit and Comment states', async () => {
+    OverlayStateManager.resetInstance();
+    OverlayStateManager.setWorkbenchMode(true);
+    hostEl = document.createElement('div');
+    shadowRoot = hostEl.attachShadow({ mode: 'open' });
+
+    const makeRectTarget = (
+      id: string,
+      width: number,
+      height: number,
+      borderRadius = '0px'
+    ): HTMLElement => {
+      const el = document.createElement('div');
+      el.id = id;
+      el.style.borderRadius = borderRadius;
+      el.getBoundingClientRect = () =>
+        ({
+          x: 40,
+          y: 80,
+          left: 40,
+          top: 80,
+          width,
+          height,
+          right: 40 + width,
+          bottom: 80 + height,
+          toJSON: () => ({}),
+        }) as DOMRect;
+      return el;
+    };
+
+    const card = makeRectTarget('sel-card', 220, 140, '16px');
+    const wideBanner = makeRectTarget('sel-wide', 420, 48);
+    document.body.append(hostEl, card, wideBanner);
+
+    try {
+      const state = OverlayStateManager.getInstance();
+      state.setTool('edit');
+      state.hoveredElement = card;
+
+      await act(() => {
+        render(h(SelectionBox, {}), shadowRoot!);
+      });
+
+      const hoverBox = shadowRoot!.querySelector('.ve-highlight-box') as HTMLElement | null;
+      expect(hoverBox).not.toBeNull();
+      expect(hoverBox!.classList.contains('ve-active')).toBe(false);
+      expect(hoverBox!.classList.contains('ve-comment-mode')).toBe(false);
+      expect(hoverBox!.style.borderRadius).toBe('16px');
+      expect(hoverBox!.querySelector('.ve-glass-surface')).toBeNull();
+      expect(hoverBox!.querySelector('.ve-glass-bevel')).toBeNull();
+
+      // Default 6px radius when computed radius is 0px, plus active Edit state
+      state.hoveredElement = null;
+      state.setActiveElement(wideBanner);
+      await act(() => {
+        render(h(SelectionBox, {}), shadowRoot!);
+      });
+
+      const activeEditBox = shadowRoot!.querySelector('.ve-highlight-box.ve-active') as HTMLElement | null;
+      expect(activeEditBox).not.toBeNull();
+      expect(activeEditBox!.classList.contains('ve-comment-mode')).toBe(false);
+      expect(activeEditBox!.style.borderRadius).toBe('6px');
+      expect(activeEditBox!.querySelector('.ve-glass-surface')).toBeNull();
+      expect(activeEditBox!.querySelector('.ve-glass-bevel')).toBeNull();
+
+      // Comment mode hover + active target boxes
+      state.setActiveElement(null);
+      state.setTool('comment');
+      state.commentTargetElement = card;
+      state.hoveredElement = wideBanner;
+      await act(() => {
+        render(h(SelectionBox, {}), shadowRoot!);
+      });
+
+      const commentHoverBox = shadowRoot!.querySelector(
+        '.ve-highlight-box.ve-comment-mode:not(.ve-active)'
+      ) as HTMLElement | null;
+      const commentActiveBox = shadowRoot!.querySelector(
+        '.ve-highlight-box.ve-comment-mode.ve-active'
+      ) as HTMLElement | null;
+      expect(commentHoverBox).not.toBeNull();
+      expect(commentActiveBox).not.toBeNull();
+      expect(commentHoverBox!.querySelector('.ve-glass-surface')).toBeNull();
+      expect(commentActiveBox!.querySelector('.ve-glass-surface')).toBeNull();
+
+      // Liquid Glass CSS must not apply backdrop-filter to .ve-highlight-box
+      expect(LIQUID_GLASS_CSS).not.toMatch(/\.ve-highlight-box[^{]*\{[^}]*backdrop-filter/i);
     } finally {
       OverlayStateManager.setWorkbenchMode(false);
       OverlayStateManager.resetInstance();
