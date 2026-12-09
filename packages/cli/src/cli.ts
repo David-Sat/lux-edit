@@ -9,6 +9,7 @@ import os from 'node:os';
 declare const __PACKAGE_VERSION__: string;
 
 import { DEFAULT_PORT, checkForUpdates } from '@visual-edit/core';
+import { prepareDemoWorkspace } from './demo.js';
 import { runUpdate } from './update.js';
 import { runInit, runUninstall } from './init.js';
 import {
@@ -36,6 +37,7 @@ program
   .name('lux')
   .alias('lux-edit')
   .description('In-browser visual editing overlay for web apps and AI coding agents')
+  .enablePositionalOptions()
   .version(cliVersion);
 
 program
@@ -44,6 +46,7 @@ program
   .option('-h, --host <address>', 'Bind address', '127.0.0.1')
   .option('-r, --root <path>', 'Project root directory for .visual-edit data', process.cwd())
   .option('-b, --base-path <prefix>', 'Path prefix if running behind a reverse proxy (e.g. /codeeditor/default/ports/4401)', process.env.LUX_BASE_PATH || '')
+  .option('-l, --live', 'Start server in Live Mode by default instead of Batch Mode', false)
   .action(async (target, options) => {
     let normalizedTarget = target;
     if (!isNaN(Number(target))) {
@@ -57,6 +60,7 @@ program
       host: options.host,
       rootDir: options.root,
       basePath: options.basePath,
+      defaultReviewMode: options.live ? 'live' : undefined,
     });
 
     const cleanup = async () => {
@@ -97,6 +101,58 @@ program
         .catch(() => {});
     } catch (err: unknown) {
       console.error('Failed to start lux server:', err instanceof Error ? err.message : String(err));
+      process.exit(1);
+    }
+  });
+
+program
+  .command('demo')
+  .alias('explain')
+  .description('Start an interactive, self-editing Lux live demo diagram in .visual-edit/demo')
+  .option('-p, --port <number>', 'Review server port', String(DEFAULT_PORT))
+  .option('-h, --host <address>', 'Bind address', '127.0.0.1')
+  .option('-r, --root <path>', 'Project root directory for .visual-edit data', process.cwd())
+  .option('-b, --base-path <prefix>', 'Path prefix if running behind a reverse proxy', process.env.LUX_BASE_PATH || '')
+  .option('--reset', 'Restore the initial demo HTML and clear previous demo pins/variants', false)
+  .option('--batch', 'Start demo in Batch Mode instead of Live Mode', false)
+  .action(async (options) => {
+    const { demoHtmlPath } = prepareDemoWorkspace(options.root, { reset: Boolean(options.reset) });
+    const port = parseInt(options.port, 10);
+    const defaultReviewMode = options.batch ? 'batch' : 'live';
+    const server = new VisualEditServer({
+      target: demoHtmlPath,
+      port,
+      host: options.host,
+      rootDir: options.root,
+      basePath: options.basePath,
+      defaultReviewMode,
+    });
+
+    const cleanup = async () => {
+      const forceTimer = setTimeout(() => process.exit(0), 1000);
+      forceTimer.unref();
+      try {
+        await server.close();
+      } catch {
+        // Ignore shutdown errors so signal handler exits cleanly.
+      }
+      process.exit(0);
+    };
+    process.once('SIGINT', cleanup);
+    process.once('SIGTERM', cleanup);
+
+    try {
+      const reviewUrl = await server.listen();
+      console.log('\nlux-edit (live demo)');
+      console.log(`Review URL:  ${reviewUrl}`);
+      console.log(`Demo file:   ${demoHtmlPath}`);
+      console.log(`Mode:        ${defaultReviewMode}`);
+      if (options.basePath) {
+        console.log(`Base Path:   ${options.basePath}`);
+      }
+      console.log('\nPress Ctrl+C to stop.\n');
+    } catch (err: unknown) {
+      console.error('Failed to start lux demo server:', err instanceof Error ? err.message : String(err));
       process.exit(1);
     }
   });

@@ -466,4 +466,66 @@ describe('CommentPins viewport-aware tooltip placement integration', () => {
 
     render(null, mount);
   });
+
+  it('renders agent-initiated pins with agent styling and auto-opens remotely without stealing focus', async () => {
+    const target = document.createElement('div');
+    target.id = 'agent-target';
+    target.getBoundingClientRect = () =>
+      ({
+        left: 160,
+        top: 260,
+        width: 200,
+        height: 90,
+        right: 360,
+        bottom: 350,
+        x: 160,
+        y: 260,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    document.body.appendChild(target);
+
+    const unrelatedInput = document.createElement('input');
+    document.body.appendChild(unrelatedInput);
+    unrelatedInput.focus();
+
+    const state = OverlayStateManager.getInstance();
+    state.handleRouteChange('/');
+
+    const mount = document.createElement('div');
+    document.body.appendChild(mount);
+    render(h(CommentPins, {}), mount);
+    await flushRender();
+
+    await act(() => {
+      (state as any).handleCommentReply({
+        open: true,
+        annotation: {
+          id: 'ann_agent_demo',
+          timestamp: Date.now(),
+          type: 'element',
+          targetSelector: '#agent-target',
+          pathname: '/',
+          comment: 'Live Mode is active!',
+          author: 'agent',
+          agentId: 'LUX Guide',
+          thread: [],
+          autoOpen: true,
+        },
+      });
+    });
+    await flushRender();
+
+    const pin = mount.querySelector('.ve-pin') as HTMLElement | null;
+    expect(pin?.classList.contains('ve-pin-agent')).toBe(true);
+    expect(state.openPinThreadId).toBe('ann_agent_demo');
+
+    const tooltip = mount.querySelector('.ve-pin-tooltip') as HTMLElement | null;
+    expect(tooltip).not.toBeNull();
+    expect(tooltip?.querySelector('.ve-thread-pill-label')?.textContent).toBe('LUX Guide · #1');
+    const firstMsg = tooltip?.querySelector('.ve-thread-msg');
+    expect(firstMsg?.classList.contains('ve-thread-msg--agent')).toBe(true);
+    expect(document.activeElement).toBe(unrelatedInput);
+
+    render(null, mount);
+  });
 });

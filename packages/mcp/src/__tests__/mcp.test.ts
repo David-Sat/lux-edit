@@ -848,5 +848,117 @@ describe('MCP Server Tools & Prompts', () => {
       fs.rmSync(qaDir, { recursive: true, force: true });
     }
   });
+
+  it('supports lux_add_comment, lux_resolve_comment, waitForClient, and standalone verification halo', async () => {
+    const demoDir = path.resolve(process.cwd(), '.test-mcp-agent-pins');
+    if (fs.existsSync(demoDir)) {
+      fs.rmSync(demoDir, { recursive: true, force: true });
+    }
+    fs.mkdirSync(demoDir, { recursive: true });
+    fs.writeFileSync(path.join(demoDir, 'index.html'), '<html><body><div id="node-lux">Lux</div></body></html>');
+
+    const srv = new VisualEditServer({
+      target: demoDir,
+      port: 0,
+      host: '127.0.0.1',
+      rootDir: demoDir,
+      defaultReviewMode: 'live',
+    });
+    const serverUrl = await srv.listen();
+    const srvPort = parseInt(new URL(serverUrl).port, 10);
+
+    const crypto = await import('node:crypto');
+    const sockets: Array<{ destroy: () => void }> = [];
+    try {
+      const waitClientPromise = client.callTool({
+        name: 'lux_wait_for_feedback',
+        arguments: {
+          waitForClient: true,
+          waitMs: 3000,
+          workspaceDir: demoDir,
+          serverUrl,
+        },
+      });
+
+      await new Promise((r) => setTimeout(r, 60));
+      let receivedRaw = '';
+      const wsReq = http.request({
+        host: '127.0.0.1',
+        port: srvPort,
+        path: '/__visual_edit__/ws',
+        headers: {
+          Connection: 'Upgrade',
+          Upgrade: 'websocket',
+          'Sec-WebSocket-Key': crypto.randomBytes(16).toString('base64'),
+          'Sec-WebSocket-Version': '13',
+        },
+      });
+      wsReq.on('upgrade', (_res, socket) => {
+        sockets.push(socket);
+        socket.on('data', (chunk: Buffer) => {
+          receivedRaw += chunk.toString('utf-8');
+        });
+      });
+      wsReq.end();
+
+      const waitClientRes = await waitClientPromise;
+      expect(waitClientRes.isError).toBeFalsy();
+      expect((waitClientRes.content as any)[0].text).toContain('Browser tab connected');
+
+      const addRes = await client.callTool({
+        name: 'lux_add_comment',
+        arguments: {
+          targetSelector: '#node-lux',
+          message: 'Welcome to the Lux walkthrough!',
+          open: true,
+          agentId: 'LUX Guide',
+          workspaceDir: demoDir,
+          serverUrl,
+        },
+      });
+      expect(addRes.isError).toBeFalsy();
+      const addText = (addRes.content as any)[0].text as string;
+      const match = addText.match(/"(ann_agent_[^"]+)"/);
+      expect(match).not.toBeNull();
+      const annotationId = match![1];
+
+      const store = EventStore.getInstance(demoDir);
+      expect(store.getCommentThreads().some((t) => t.id === annotationId && t.author === 'agent')).toBe(true);
+
+      const resolvePinRes = await client.callTool({
+        name: 'lux_resolve_comment',
+        arguments: {
+          annotationId,
+          workspaceDir: demoDir,
+          serverUrl,
+        },
+      });
+      expect(resolvePinRes.isError).toBeFalsy();
+      expect((resolvePinRes.content as any)[0].text).toContain(`Resolved comment pin "${annotationId}"`);
+      expect(store.getCommentThreads().some((t) => t.id === annotationId)).toBe(false);
+
+      const haloRes = await client.callTool({
+        name: 'lux_resolve_review',
+        arguments: {
+          modifiedSelectors: ['#node-lux'],
+          reply: 'Standalone edit applied',
+          workspaceDir: demoDir,
+          serverUrl,
+        },
+      });
+      expect(haloRes.isError).toBeFalsy();
+      expect((haloRes.content as any)[0].text).toContain('Triggered verification halo for [#node-lux]');
+
+      await new Promise((r) => setTimeout(r, 80));
+      expect(receivedRaw).toContain('STATUS_CHANGE');
+      expect(receivedRaw).toContain('#node-lux');
+    } finally {
+      for (const s of sockets) {
+        s.destroy();
+      }
+      await srv.close();
+      fs.rmSync(demoDir, { recursive: true, force: true });
+    }
+  });
 });
 

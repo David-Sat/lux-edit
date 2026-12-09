@@ -34,7 +34,11 @@ import { LeaseManager } from './lease-manager.js';
 
 export { sessionMatchesTarget, type GetPendingReviewOptions } from './session-storage.js';
 export { VariantStore } from './variant-store.js';
-export { CommentThreadStore, type ReplyToCommentResult } from './comment-thread-store.js';
+export {
+  CommentThreadStore,
+  type ReplyToCommentResult,
+  type CreateAgentCommentResult,
+} from './comment-thread-store.js';
 export { LeaseManager };
 export type { HookWaiter } from './lease-manager.js';
 
@@ -604,6 +608,12 @@ export class EventStore {
 
   public getCommentThreads(): CommentAnnotation[] {
     return this.commentThreadStore.getThreads();
+  }
+
+  public createAgentComment(
+    input: Parameters<CommentThreadStore['createAgentComment']>[0]
+  ): ReturnType<CommentThreadStore['createAgentComment']> {
+    return this.commentThreadStore.createAgentComment(input);
   }
 
   public replyToComment(input: Parameters<CommentThreadStore['replyToComment']>[0]): ReturnType<CommentThreadStore['replyToComment']> {

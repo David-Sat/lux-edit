@@ -64,13 +64,15 @@ export function CommentThreadMessages({
   }, [ann.id, thread.length]);
 
   const initialTime = formatThreadTime(ann.timestamp);
-  const initialTitle = initialTime ? `Question · ${initialTime}` : 'Question';
+  const initialIsAgent = ann.author === 'agent';
+  const initialSpeaker = initialIsAgent ? ann.agentId || 'LUX Agent' : 'Question';
+  const initialTitle = initialTime ? `${initialSpeaker} · ${initialTime}` : initialSpeaker;
   const floatingClass = floatingGlass ? ' ve-thread-msg--floating' : '';
 
   const allMessages = [
     {
       id: `${ann.id}_initial`,
-      isAgent: false,
+      isAgent: initialIsAgent,
       text: ann.comment,
       title: initialTitle,
     },

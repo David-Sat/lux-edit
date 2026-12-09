@@ -310,6 +310,11 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
         .boolean()
         .default(true)
         .describe('Whether to mark returned pending feedback as in_progress (default: true).'),
+      waitForClient: z
+        .boolean()
+        .optional()
+        .default(false)
+        .describe('When true, wait until a browser tab connects to the lux server instead of waiting for feedback.'),
       includeRawJson: z
         .boolean()
         .default(false)
@@ -318,8 +323,49 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
       serverUrl: z.string().optional().describe('URL of running lux server'),
     },
     READ_ONLY_ANNOTATIONS,
-    async ({ afterCursor, waitMs = 25000, claim = true, includeRawJson = false, workspaceDir, serverUrl }) => {
+    async ({ afterCursor, waitMs = 25000, claim = true, waitForClient = false, includeRawJson = false, workspaceDir, serverUrl }) => {
       const targetUrl = bridge.resolveTargetServerUrl({ workspaceDir, serverUrl });
+
+      if (waitForClient) {
+        if (!targetUrl) {
+          return {
+            isError: true,
+            content: [
+              {
+                type: 'text' as const,
+                text: 'No running lux review server found to wait on. Start `lux` or pass `serverUrl` / `workspaceDir`.',
+              },
+            ],
+          };
+        }
+        const status = await fetchServerStatus(targetUrl, { waitForClientMs: waitMs });
+        if (!status) {
+          return {
+            isError: true,
+            content: [
+              {
+                type: 'text' as const,
+                text: 'No running lux review server found to wait on. Start `lux` or pass `serverUrl` / `workspaceDir`.',
+              },
+            ],
+          };
+        }
+        const mode = status.reviewMode || 'batch';
+        const cursor = status.latestCursor ?? 0;
+        const clients = status.connectedClients ?? 0;
+        return {
+          content: [
+            {
+              type: 'text' as const,
+              text:
+                clients > 0
+                  ? `Browser tab connected (${clients} tab(s)). Review mode: \`${mode}\` • Latest cursor: \`${cursor}\`.`
+                  : `No browser tab connected within ${waitMs}ms. Review mode: \`${mode}\` • Latest cursor: \`${cursor}\`.`,
+            },
+          ],
+        };
+      }
+
       const batch = await bridge.resolvePendingBatch({
         workspaceDir,
         serverUrl,
@@ -544,6 +590,36 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
     }
 
     if (!targetId) {
+      if (modifiedSelectors && modifiedSelectors.length > 0) {
+        const targetUrl = bridge.resolveTargetServerUrl({ workspaceDir, serverUrl });
+        if (targetUrl) {
+          try {
+            const res = await fetch(`${targetUrl}${API_ROUTES.STATUS}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'resolve',
+                status,
+                reply,
+                modifiedSelectors,
+              }),
+              signal: AbortSignal.timeout(800),
+            });
+            if (res.ok) {
+              return {
+                content: [
+                  {
+                    type: 'text' as const,
+                    text: `Triggered verification halo for [${modifiedSelectors.join(', ')}]${reply ? ` (${reply})` : ''}.`,
+                  },
+                ],
+              };
+            }
+          } catch {
+            // Fall through to standard message if live server is unreachable.
+          }
+        }
+      }
       return {
         content: [
           {
@@ -593,6 +669,106 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
   );
 
   server.tool(
+    'lux_add_comment',
+    'Proactively place an agent-initiated comment pin on a DOM element in the browser to explain, guide, or ask a question.',
+    {
+      targetSelector: z
+        .string()
+        .min(1)
+        .describe('CSS selector of the target DOM element to anchor the pin to (e.g. "#node-lux" or ".hero-card")'),
+      message: z
+        .string()
+        .min(1)
+        .describe('Markdown message to display on the pin'),
+      open: z
+        .boolean()
+        .optional()
+        .default(false)
+        .describe('Whether to pop open the pin thread popover in the browser automatically'),
+      agentId: z.string().optional().describe('Optional author name displayed on the pin (default: LUX Agent)'),
+      pathname: z.string().optional().describe('Optional route pathname (default: "/")'),
+      workspaceDir: z.string().optional().describe('Absolute path to project workspace directory'),
+      serverUrl: z.string().optional().describe('URL of running lux server'),
+    },
+    WRITE_IDEMPOTENT_ANNOTATIONS,
+    async ({ targetSelector, message, open = false, agentId, pathname, workspaceDir, serverUrl }) => {
+      const store = bridge.resolveEventStore(workspaceDir);
+      const targetUrl = bridge.resolveTargetServerUrl({ workspaceDir, serverUrl });
+
+      if (targetUrl) {
+        try {
+          const res = await fetch(`${targetUrl}${API_ROUTES.COMMENTS}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'create',
+              targetSelector,
+              message,
+              open,
+              agentId,
+              pathname,
+            }),
+            signal: AbortSignal.timeout(800),
+          });
+          if (res.status === 400) {
+            const errData = (await res.json().catch(() => ({}))) as { error?: string };
+            return {
+              isError: true,
+              content: [
+                {
+                  type: 'text' as const,
+                  text: errData?.error || `Failed to create agent pin on "${targetSelector}".`,
+                },
+              ],
+            };
+          }
+          if (res.ok) {
+            const data = (await res.json().catch(() => ({}))) as { annotation?: { id?: string } };
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `Created agent comment pin "${data.annotation?.id || 'unknown'}" on \`${targetSelector}\`.`,
+                },
+              ],
+            };
+          }
+        } catch {
+          // Live server unreachable; fall back to local EventStore update below.
+        }
+      }
+
+      const localResult = store.createAgentComment({
+        targetSelector,
+        message,
+        agentId,
+        pathname,
+        open,
+      });
+      if (!localResult.ok || !localResult.annotation) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: 'text' as const,
+              text: localResult.error || `Failed to create agent pin on "${targetSelector}".`,
+            },
+          ],
+        };
+      }
+
+      return {
+        content: [
+          {
+            type: 'text' as const,
+            text: `Created agent comment pin "${localResult.annotation.id}" on \`${targetSelector}\`.`,
+          },
+        ],
+      };
+    }
+  );
+
+  server.tool(
     'lux_reply_to_comment',
     'Reply directly to a pinned comment with an answer or clarification. The Q&A thread stays attached to the pin until the user resolves it.',
     {
@@ -604,13 +780,18 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
         .string()
         .min(1)
         .describe('Your answer or follow-up reply to attach to the comment pin'),
+      open: z
+        .boolean()
+        .optional()
+        .default(false)
+        .describe('Whether to pop open the pin thread popover in the browser automatically'),
       sessionId: z.string().optional().describe('Optional session ID containing the comment pin'),
       agentId: z.string().optional().describe('Optional author name displayed on the reply (default: LUX Agent)'),
       workspaceDir: z.string().optional().describe('Absolute path to project workspace directory'),
       serverUrl: z.string().optional().describe('URL of running lux server'),
     },
     WRITE_IDEMPOTENT_ANNOTATIONS,
-    async ({ annotationId, message, sessionId, agentId, workspaceDir, serverUrl }) => {
+    async ({ annotationId, message, open = false, sessionId, agentId, workspaceDir, serverUrl }) => {
       const store = bridge.resolveEventStore(workspaceDir);
       const targetUrl = bridge.resolveTargetServerUrl({ workspaceDir, serverUrl });
 
@@ -623,6 +804,7 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
               action: 'reply',
               annotationId,
               message,
+              open,
               sessionId,
               agentId,
             }),
@@ -659,7 +841,7 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
         }
       }
 
-      const localResult = store.replyToComment({ annotationId, message, agentId, sessionId });
+      const localResult = store.replyToComment({ annotationId, message, agentId, sessionId, open });
       if (!localResult.ok) {
         return {
           isError: true,
@@ -681,6 +863,67 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
           {
             type: 'text' as const,
             text: `Attached reply to comment pin "${annotationId}".${remainderNote}`,
+          },
+        ],
+      };
+    }
+  );
+
+  server.tool(
+    'lux_resolve_comment',
+    'Close and remove a comment pin thread by annotation ID.',
+    {
+      annotationId: z
+        .string()
+        .min(1)
+        .describe('Comment pin ID to close and remove from the overlay'),
+      sessionId: z.string().optional().describe('Optional session ID containing the comment pin'),
+      workspaceDir: z.string().optional().describe('Absolute path to project workspace directory'),
+      serverUrl: z.string().optional().describe('URL of running lux server'),
+    },
+    WRITE_IDEMPOTENT_ANNOTATIONS,
+    async ({ annotationId, sessionId, workspaceDir, serverUrl }) => {
+      const store = bridge.resolveEventStore(workspaceDir);
+      const targetUrl = bridge.resolveTargetServerUrl({ workspaceDir, serverUrl });
+
+      if (targetUrl) {
+        try {
+          const res = await fetch(`${targetUrl}${API_ROUTES.COMMENTS}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'resolve',
+              annotationId,
+              sessionId,
+            }),
+            signal: AbortSignal.timeout(800),
+          });
+          if (res.ok) {
+            const data = (await res.json().catch(() => ({}))) as { success?: boolean };
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: data.success
+                    ? `Resolved comment pin "${annotationId}".`
+                    : `Comment pin "${annotationId}" was already resolved or not found.`,
+                },
+              ],
+            };
+          }
+        } catch {
+          // Live server unreachable; fall back to local EventStore update below.
+        }
+      }
+
+      const resolved = store.resolveCommentThread(annotationId, sessionId);
+      return {
+        content: [
+          {
+            type: 'text' as const,
+            text: resolved
+              ? `Resolved comment pin "${annotationId}".`
+              : `Comment pin "${annotationId}" was already resolved or not found.`,
           },
         ],
       };

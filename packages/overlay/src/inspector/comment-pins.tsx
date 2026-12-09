@@ -1,5 +1,5 @@
 import { h } from 'preact';
-import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'preact/hooks';
 import { hasAgentReply, isAnnotationAwaitingAgent } from '@visual-edit/core';
 import { OverlayStateManager } from './state.js';
 import { isAnnotationOnRoute, observeNextDomCommit } from './route-utils.js';
@@ -75,9 +75,19 @@ export function CommentPins() {
   const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
   const [hoveredPinKey, setHoveredPinKey] = useState<string | null>(null);
   const [editingPinId, setEditingPinId] = useState<string | null>(null);
-  const [openThreadPinId, setOpenThreadPinId] = useState<string | null>(null);
   const [openThreadPinKey, setOpenThreadPinKey] = useState<string | null>(null);
   const [editText, setEditText] = useState<string>('');
+  const userOpenedThreadRef = useRef<string | null>(null);
+
+  const openThreadPinId = state.openPinThreadId;
+  const setOpenThreadPin = useCallback(
+    (id: string | null, pinKey: string | null, userInitiated: boolean) => {
+      userOpenedThreadRef.current = userInitiated && id ? id : null;
+      setOpenThreadPinKey(pinKey);
+      state.setOpenPinThreadId(id);
+    },
+    [state]
+  );
 
   const currentPath = state.getCurrentPathname();
   const hasAnnotations = state.annotations.length > 0;
@@ -101,8 +111,7 @@ export function CommentPins() {
     onDragStart: () => {
       setHoveredPinId(null);
       setHoveredPinKey(null);
-      setOpenThreadPinId(null);
-      setOpenThreadPinKey(null);
+      setOpenThreadPin(null, null, false);
     },
   });
 
@@ -116,8 +125,7 @@ export function CommentPins() {
         state.updateAnnotation(currentId, currentText);
         setEditingPinId(null);
       }
-      setOpenThreadPinId(null);
-      setOpenThreadPinKey(null);
+      setOpenThreadPin(null, null, false);
       setHoveredPinId(null);
       setHoveredPinKey(null);
     };
@@ -129,8 +137,7 @@ export function CommentPins() {
           state.updateAnnotation(currentId, currentText);
           setEditingPinId(null);
         }
-        setOpenThreadPinId(null);
-        setOpenThreadPinKey(null);
+        setOpenThreadPin(null, null, false);
         setHoveredPinId(null);
         setHoveredPinKey(null);
       }
@@ -142,7 +149,7 @@ export function CommentPins() {
       window.removeEventListener('click', handleOutsideClick);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [state]);
+  }, [state, setOpenThreadPin]);
 
   const prevPathRef = useRef(currentPath);
 
@@ -150,15 +157,14 @@ export function CommentPins() {
     if (prevPathRef.current !== currentPath) {
       prevPathRef.current = currentPath;
       setEditingPinId(null);
-      setOpenThreadPinId(null);
-      setOpenThreadPinKey(null);
+      setOpenThreadPin(null, null, false);
       setHoveredPinId(null);
       setHoveredPinKey(null);
       setEditText('');
     }
     if (!hasAnnotations) return;
     return observeNextDomCommit(triggerSync);
-  }, [currentPath, hasAnnotations, triggerSync]);
+  }, [currentPath, hasAnnotations, triggerSync, setOpenThreadPin]);
 
   const activeAnnId = openThreadPinId || editingPinId || hoveredPinId;
   const activeAnn = activeAnnId
@@ -464,17 +470,20 @@ export function CommentPins() {
         } = item;
         const isDragging = activeDragKey === pinKey;
         const isSnapping = snappingKey === pinKey;
+        const isAgentPin = ann.author === 'agent';
         const isAnswered = hasAgentReply(ann);
         const isUnread = Boolean(isAnswered && ann.hasUnreadReply);
         const isThreadOpen = isAnswered && openThreadPinId === ann.id;
         const isEditing = !isAnswered && editingPinId === ann.id;
         const isHovered = hoveredPinId === ann.id || isEditing || isThreadOpen;
+        const matchesOpenPinKey =
+          !openThreadPinKey || !openThreadPinKey.startsWith(ann.id) || openThreadPinKey === pinKey;
         const showTooltip =
           !isDragging &&
           activeDragKey !== pinKey &&
           isHovered &&
           (isThreadOpen
-            ? openThreadPinKey === pinKey || !openThreadPinKey
+            ? matchesOpenPinKey
             : hoveredPinKey === pinKey || (!hoveredPinKey && isEditing));
 
         const estWidth = isAnswered ? 332 : 280;
@@ -504,7 +513,13 @@ export function CommentPins() {
         const commentPreview = ann.comment
           ? `: ${ann.comment.slice(0, 60)}${ann.comment.length > 60 ? '…' : ''}`
           : '';
-        const statusTag = isUnread ? ' (unread reply)' : isAnswered ? ' (Q&A)' : '';
+        const statusTag = isAgentPin
+          ? ` (${ann.agentId || 'LUX Agent'})`
+          : isUnread
+            ? ' (unread reply)'
+            : isAnswered
+              ? ' (Q&A)'
+              : '';
         const pinAriaLabel = isMulti
           ? `Pin ${subLabel}, linked to ${multiTotal} elements${statusTag}${commentPreview}`
           : `Comment pin ${subLabel}${statusTag}${commentPreview}`;
@@ -514,8 +529,7 @@ export function CommentPins() {
             state.updateAnnotation(ann.id, editText);
           }
           setEditingPinId(null);
-          setOpenThreadPinId(null);
-          setOpenThreadPinKey(null);
+          setOpenThreadPin(null, null, false);
           setHoveredPinId(null);
           setHoveredPinKey(null);
           suppressFocusTooltipRef.current = pinKey;
@@ -567,6 +581,7 @@ export function CommentPins() {
               class={[
                 've-pin',
                 isMulti ? 've-pin-multi' : '',
+                isAgentPin ? 've-pin-agent' : '',
                 isAnswered ? 've-pin-answered' : '',
                 isUnread ? 've-pin-unread' : '',
                 isThreadOpen ? 've-pin-open' : '',
@@ -614,8 +629,7 @@ export function CommentPins() {
                   e.stopPropagation();
                   if (isAnswered) {
                     if (openThreadPinId === ann.id) {
-                      setOpenThreadPinId(null);
-                      setOpenThreadPinKey(null);
+                      setOpenThreadPin(null, null, false);
                       setHoveredPinId(null);
                       setHoveredPinKey(null);
                     } else {
@@ -625,9 +639,7 @@ export function CommentPins() {
                       }
                       setHoveredPinId(ann.id);
                       setHoveredPinKey(pinKey);
-                      setOpenThreadPinId(ann.id);
-                      setOpenThreadPinKey(pinKey);
-                      state.markAnnotationRead(ann.id);
+                      setOpenThreadPin(ann.id, pinKey, true);
                     }
                     return;
                   }
@@ -638,8 +650,7 @@ export function CommentPins() {
                     if (editingPinId) {
                       state.updateAnnotation(editingPinId, editText);
                     }
-                    setOpenThreadPinId(null);
-                    setOpenThreadPinKey(null);
+                    setOpenThreadPin(null, null, false);
                     setHoveredPinId(ann.id);
                     setHoveredPinKey(pinKey);
                     setEditingPinId(ann.id);
@@ -676,8 +687,7 @@ export function CommentPins() {
                 }
                 if (isAnswered) {
                   if (openThreadPinId === ann.id) {
-                    setOpenThreadPinId(null);
-                    setOpenThreadPinKey(null);
+                    setOpenThreadPin(null, null, false);
                     setHoveredPinId(null);
                     setHoveredPinKey(null);
                   } else {
@@ -687,9 +697,7 @@ export function CommentPins() {
                     }
                     setHoveredPinId(ann.id);
                     setHoveredPinKey(pinKey);
-                    setOpenThreadPinId(ann.id);
-                    setOpenThreadPinKey(pinKey);
-                    state.markAnnotationRead(ann.id);
+                    setOpenThreadPin(ann.id, pinKey, true);
                   }
                   return;
                 }
@@ -702,8 +710,7 @@ export function CommentPins() {
                   if (editingPinId) {
                     state.updateAnnotation(editingPinId, editText);
                   }
-                  setOpenThreadPinId(null);
-                  setOpenThreadPinKey(null);
+                  setOpenThreadPin(null, null, false);
                   setHoveredPinId(ann.id);
                   setHoveredPinKey(pinKey);
                   setEditingPinId(ann.id);
@@ -727,7 +734,7 @@ export function CommentPins() {
               {isAnswered && (
                 <span
                   class={`ve-pin-reply-badge ${isUnread ? 'is-unread' : ''} ${isMulti ? 'is-offset' : ''}`}
-                  title={isUnread ? 'Unread agent reply' : 'Agent replied'}
+                  title={isUnread ? 'Unread agent reply' : isAgentPin ? `${ann.agentId || 'LUX Agent'} pin` : 'Agent replied'}
                   aria-hidden="true"
                 />
               )}
@@ -758,7 +765,9 @@ export function CommentPins() {
                     <div class="ve-thread-header-pill">
                       <GlassChrome />
                       <span class="ve-thread-pill-label">
-                        Pin #{isMulti ? subLabel : annIdx + 1}
+                        {isAgentPin
+                          ? `${ann.agentId || 'LUX Agent'} · #${isMulti ? subLabel : annIdx + 1}`
+                          : `Pin #${isMulti ? subLabel : annIdx + 1}`}
                       </span>
                     </div>
                   ) : (
@@ -776,8 +785,7 @@ export function CommentPins() {
                         aria-label={`Open pin ${subLabel} thread in side panel`}
                         onClick={(e) => {
                           e.stopPropagation();
-                          setOpenThreadPinId(null);
-                          setOpenThreadPinKey(null);
+                          setOpenThreadPin(null, null, false);
                           setHoveredPinId(null);
                           setHoveredPinKey(null);
                           state.openThreadPanel(ann.id);
@@ -823,8 +831,7 @@ export function CommentPins() {
                         }
                         if (editingPinId === ann.id) setEditingPinId(null);
                         if (openThreadPinId === ann.id) {
-                          setOpenThreadPinId(null);
-                          setOpenThreadPinKey(null);
+                          setOpenThreadPin(null, null, false);
                         }
                       }}
                       title={isAnswered ? 'Resolve Q&A thread' : 'Resolve and delete comment'}
@@ -856,8 +863,7 @@ export function CommentPins() {
                       floatingGlass
                       maxVisibleMessages={3}
                       onShowEarlier={() => {
-                        setOpenThreadPinId(null);
-                        setOpenThreadPinKey(null);
+                        setOpenThreadPin(null, null, false);
                         setHoveredPinId(null);
                         setHoveredPinKey(null);
                         state.openThreadPanel(ann.id);
@@ -875,7 +881,7 @@ export function CommentPins() {
                         onSend={(msg) => state.addAnnotationFollowUp(ann.id, msg)}
                         onSubmitBatch={() => void state.submitBatch()}
                         onEscape={() => closeTooltipAndRestorePinFocus(false)}
-                        autoFocus
+                        autoFocus={userOpenedThreadRef.current === ann.id}
                       />
                     )}
                   </div>

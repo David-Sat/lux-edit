@@ -901,5 +901,14 @@ describe('OverlayStateManager', () => {
         expect.objectContaining({ annotationId: qaId })
       );
     });
+
+    it('prefers window.__LUX_DEFAULT_REVIEW_MODE__ over stale localStorage review mode on startup', () => {
+      localStorage.setItem(STORAGE_KEYS.REVIEW_MODE, 'batch');
+      (window as any).__LUX_DEFAULT_REVIEW_MODE__ = 'live';
+      OverlayStateManager.resetInstance();
+      const liveState = OverlayStateManager.getInstance();
+      expect(liveState.reviewMode).toBe('live');
+      delete (window as any).__LUX_DEFAULT_REVIEW_MODE__;
+    });
   });
 });

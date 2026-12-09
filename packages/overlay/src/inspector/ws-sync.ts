@@ -41,7 +41,7 @@ export interface WsSyncHandlers {
   onProposeVariants: (variantSet: ElementVariantSet) => void;
   onSupersedeVariants: (variantSet: ElementVariantSet) => void;
   onSyncThreads: (threads: CommentAnnotation[]) => void;
-  onCommentReply: (payload: { annotation: CommentAnnotation; reply?: CommentThreadMessage }) => void;
+  onCommentReply: (payload: { annotation: CommentAnnotation; reply?: CommentThreadMessage; open?: boolean }) => void;
   onCommentResolved: (payload: { annotationId: string }) => void;
   onReloadPage: (payload: ReloadPagePayload) => void;
 }

@@ -32,6 +32,12 @@ export interface ReplyToCommentResult {
   sessionRemainingPending?: boolean;
 }
 
+export interface CreateAgentCommentResult {
+  ok: boolean;
+  error?: string;
+  annotation?: CommentAnnotation;
+}
+
 const MAX_STORED_THREADS = 50;
 
 function mergeThreadMessages(
@@ -140,11 +146,59 @@ export class CommentThreadStore {
     return null;
   }
 
+  public createAgentComment(input: {
+    targetSelector: string;
+    message: string;
+    agentId?: string;
+    pathname?: string;
+    open?: boolean;
+  }): CreateAgentCommentResult {
+    const targetSelector = input.targetSelector.trim();
+    const message = input.message.trim();
+    if (!targetSelector || !message) {
+      return { ok: false, error: 'targetSelector and non-empty message are required' };
+    }
+
+    this.loadThreadsFromDisk();
+
+    const now = Date.now();
+    const cursor = this.ctx.nextCursor();
+    const annotation: CommentAnnotation = {
+      id: `ann_agent_${now.toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: now,
+      type: 'element',
+      targetSelector,
+      pathname: input.pathname?.trim() || '/',
+      comment: message,
+      author: 'agent',
+      agentId: input.agentId?.trim() || 'LUX Agent',
+      cursor,
+      thread: [],
+      answeredAt: now,
+      hasUnreadReply: true,
+      autoOpen: Boolean(input.open),
+    };
+
+    this.threads.set(annotation.id, annotation);
+    this.saveThreadsToDisk();
+    this.ctx.updateSeenCursor(cursor);
+    this.ctx.notify('COMMENT_REPLY', annotation.id, {
+      annotation,
+      open: Boolean(input.open),
+    });
+
+    return {
+      ok: true,
+      annotation,
+    };
+  }
+
   public replyToComment(input: {
     annotationId: string;
     message: string;
     agentId?: string;
     sessionId?: string;
+    open?: boolean;
   }): ReplyToCommentResult {
     const message = input.message.trim();
     if (!input.annotationId || !message) {
@@ -180,6 +234,7 @@ export class CommentThreadStore {
       thread: updatedThread,
       answeredAt: now,
       hasUnreadReply: true,
+      autoOpen: Boolean(input.open),
     };
 
     this.threads.set(updatedAnn.id, updatedAnn);
@@ -227,6 +282,7 @@ export class CommentThreadStore {
     this.ctx.notify('COMMENT_REPLY', updatedAnn.id, {
       annotation: updatedAnn,
       reply,
+      open: Boolean(input.open),
     });
 
     return {
@@ -275,6 +331,7 @@ export class CommentThreadStore {
       ...baseAnn,
       thread: updatedMsgs,
       hasUnreadReply: false,
+      autoOpen: false,
     };
 
     if (hasAgentReply(updatedAnn)) {
@@ -310,11 +367,18 @@ export class CommentThreadStore {
         ...merged.filter((m) => m.author === 'agent').map((m) => m.timestamp)
       );
 
+      if (existing?.author && !ann.author) {
+        ann.author = existing.author;
+      }
+      if (existing?.agentId && !ann.agentId) {
+        ann.agentId = existing.agentId;
+      }
       ann.thread = merged;
       if (answeredAt > 0) {
         ann.answeredAt = answeredAt;
       }
       ann.hasUnreadReply = latestIsUser ? false : (existing?.hasUnreadReply ?? ann.hasUnreadReply);
+      ann.autoOpen = latestIsUser ? false : (existing?.autoOpen ?? ann.autoOpen);
 
       const prevJson = existing ? JSON.stringify(existing.thread || []) : '';
       const nextJson = JSON.stringify(merged);

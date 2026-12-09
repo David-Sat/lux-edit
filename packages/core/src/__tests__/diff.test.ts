@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { computeTextDiff, computeStyleDiff, computeClassDiff, formatBatchSummary } from '../diff.js';
 import { fnv1aHash, computeTargetHash, computeBatchRevisionHash } from '../hash.js';
-import { hasAgentReply, isAnnotationAwaitingAgent } from '../threads.js';
+import {
+  hasAgentReply,
+  isAnnotationAwaitingAgent,
+  isAgentAuthoredComment,
+  getLatestAgentActivityId,
+} from '../threads.js';
 import { CommentAnnotation, VisualEditBatch } from '../types.js';
 
 describe('Diff Utilities', () => {
@@ -478,6 +483,55 @@ describe('Diff Utilities', () => {
     expect(summary).toContain('**Thread history**:');
     expect(summary).toContain('**claude**: "Matches pill design tokens."');
     expect(summary).toContain('**User (follow-up)**: "Can we try 12px radius instead?"');
+  });
+
+  it('tracks agent-initiated pins cleanly across empty, user follow-up, and agent reply states', () => {
+    const agentPin: CommentAnnotation = {
+      id: 'ann_agent_1',
+      timestamp: 1000,
+      type: 'element',
+      targetSelector: '#node-lux',
+      comment: 'Welcome! I am running in Live Mode.',
+      author: 'agent',
+      agentId: 'LUX Guide',
+      thread: [],
+      autoOpen: true,
+    };
+    expect(isAgentAuthoredComment(agentPin)).toBe(true);
+    expect(hasAgentReply(agentPin)).toBe(true);
+    expect(isAnnotationAwaitingAgent(agentPin)).toBe(false);
+    expect(getLatestAgentActivityId(agentPin)).toBe('ann_agent_1');
+
+    const withUserFollowUp: CommentAnnotation = {
+      ...agentPin,
+      thread: [
+        { id: 'm_user_1', author: 'user', message: 'How does Live Mode work?', timestamp: 2000 },
+      ],
+    };
+    expect(hasAgentReply(withUserFollowUp)).toBe(true);
+    expect(isAnnotationAwaitingAgent(withUserFollowUp)).toBe(true);
+    expect(getLatestAgentActivityId(withUserFollowUp)).toBe('ann_agent_1');
+
+    const withAgentReply: CommentAnnotation = {
+      ...withUserFollowUp,
+      thread: [
+        ...withUserFollowUp.thread!,
+        { id: 'm_agent_2', author: 'agent', agentId: 'LUX Guide', message: 'Via WebSockets!', timestamp: 3000 },
+      ],
+    };
+    expect(hasAgentReply(withAgentReply)).toBe(true);
+    expect(isAnnotationAwaitingAgent(withAgentReply)).toBe(false);
+    expect(getLatestAgentActivityId(withAgentReply)).toBe('m_agent_2');
+
+    const summary = formatBatchSummary({
+      id: 'b_agent_pin',
+      timestamp: 2500,
+      route: '/',
+      status: 'submitted',
+      mutations: [],
+      annotations: [withUserFollowUp],
+    });
+    expect(summary).toContain('**Agent Pin (LUX Guide)** on `#node-lux` *(id: `ann_agent_1`)*: "Welcome! I am running in Live Mode."');
   });
 });
 
