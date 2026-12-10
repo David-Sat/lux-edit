@@ -6,7 +6,6 @@ import { mergeHarnessHooksConfig, removeHarnessHooksConfig } from './hooks.js';
 import {
   SKILL_CONTENT,
   SKILL_WEB_CONTENT,
-  EXPLAIN_PLAYBOOK_CONTENT,
   writePluginBundle,
   removePluginBundle,
   writeSkillFile,
@@ -271,10 +270,6 @@ export const AGENT_HARNESSES: AgentHarnessSpec[] = [
     skillsPaths: (home) => [
       { path: path.join(home, '.claude', 'skills', 'lux', 'SKILL.md'), content: SKILL_CONTENT },
       { path: path.join(home, '.claude', 'skills', 'lux-web', 'SKILL.md'), content: SKILL_WEB_CONTENT },
-      {
-        path: path.join(home, '.claude', 'skills', 'lux', 'references', 'explain-playbook.md'),
-        content: EXPLAIN_PLAYBOOK_CONTENT,
-      },
     ],
     cleanLegacyPaths: (home) => [
       path.join(home, '.claude', 'plugins', 'lux-edit'),
@@ -304,10 +299,6 @@ export const AGENT_HARNESSES: AgentHarnessSpec[] = [
     skillsPaths: (home) => [
       { path: path.join(home, '.codex', 'skills', 'lux', 'SKILL.md'), content: SKILL_CONTENT },
       { path: path.join(home, '.codex', 'skills', 'lux-web', 'SKILL.md'), content: SKILL_WEB_CONTENT },
-      {
-        path: path.join(home, '.codex', 'skills', 'lux', 'references', 'explain-playbook.md'),
-        content: EXPLAIN_PLAYBOOK_CONTENT,
-      },
     ],
     postInstall: (home, dryRun, autoUpdate) => {
       mergeHarnessHooksConfig(path.join(home, '.codex', 'hooks.json'), 'codex', dryRun, autoUpdate);
@@ -515,7 +506,7 @@ export function uninstallHarness(
         log(`[ok] Removed ${spec.name === 'Google Antigravity' ? 'Antigravity' : spec.name} plugin: ${bPath}`);
       }
     } else if (spec.skillsStrategy === 'flat' && spec.skillsPaths) {
-      for (const s of [...spec.skillsPaths(home, platform)].reverse()) {
+      for (const s of spec.skillsPaths(home, platform)) {
         if (removeSkillFile(s.path, dryRun)) {
           log(`[ok] Removed ${spec.name} skill: ${s.path}`);
         }

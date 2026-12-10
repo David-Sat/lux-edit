@@ -23,7 +23,7 @@ import {
   PLUGIN_MANIFEST,
   CLAUDE_PLUGIN_MANIFEST,
   SKILL_CONTENT,
-  EXPLAIN_PLAYBOOK_CONTENT,
+  SKILL_WEB_CONTENT,
 } from '../init.js';
 
 describe('lux init and multi-agent configuration', () => {
@@ -100,7 +100,6 @@ describe('lux init and multi-agent configuration', () => {
       expect(fs.existsSync(path.join(pluginDir, 'hooks.json'))).toBe(true);
       expect(fs.existsSync(path.join(pluginDir, 'mcp_config.json'))).toBe(true);
       expect(fs.existsSync(path.join(pluginDir, 'skills', 'lux', 'SKILL.md'))).toBe(true);
-      expect(fs.existsSync(path.join(pluginDir, 'skills', 'lux', 'references', 'explain-playbook.md'))).toBe(true);
       expect(fs.existsSync(path.join(pluginDir, 'skills', 'lux-web', 'SKILL.md'))).toBe(true);
 
       const manifest = JSON.parse(fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf-8'));
@@ -112,13 +111,12 @@ describe('lux init and multi-agent configuration', () => {
       const skill = fs.readFileSync(path.join(pluginDir, 'skills', 'lux', 'SKILL.md'), 'utf-8');
       expect(skill).toContain('name: lux');
       expect(skill).toContain('lux_wait_for_feedback');
-      expect(skill).toContain('resolveSessionId');
-      expect(skill).toContain('explain-playbook.md');
+      expect(skill).toContain('LUX VISUAL REVIEW INTERRUPTION');
 
       const skillWeb = fs.readFileSync(path.join(pluginDir, 'skills', 'lux-web', 'SKILL.md'), 'utf-8');
       expect(skillWeb).toContain('name: lux-web');
       expect(skillWeb).toContain('lux_wait_for_feedback');
-      expect(skillWeb).toContain('resolveSessionId');
+      expect(skillWeb).toContain('lux_propose_variants');
     });
 
     it('generates a bundle that passes official claude plugin validate if cli is present', () => {
@@ -457,7 +455,6 @@ describe('lux init and multi-agent configuration', () => {
       expect(fs.existsSync(path.join(fakeWorkspace, 'mcp.json'))).toBe(true);
       expect(fs.existsSync(path.join(fakeWorkspace, '.mcp.json'))).toBe(true);
       expect(fs.existsSync(path.join(fakeWorkspace, 'skills', 'lux', 'SKILL.md'))).toBe(true);
-      expect(fs.existsSync(path.join(fakeWorkspace, 'skills', 'lux', 'references', 'explain-playbook.md'))).toBe(true);
       expect(fs.existsSync(path.join(fakeWorkspace, 'skills', 'lux-web', 'SKILL.md'))).toBe(true);
 
       await runUninstall({
@@ -471,7 +468,6 @@ describe('lux init and multi-agent configuration', () => {
       expect(fs.existsSync(path.join(fakeWorkspace, 'plugin.json'))).toBe(false);
       expect(fs.existsSync(path.join(fakeWorkspace, 'mcp_config.json'))).toBe(false);
       expect(fs.existsSync(path.join(fakeWorkspace, 'skills', 'lux', 'SKILL.md'))).toBe(false);
-      expect(fs.existsSync(path.join(fakeWorkspace, 'skills', 'lux', 'references', 'explain-playbook.md'))).toBe(false);
       expect(fs.existsSync(path.join(fakeWorkspace, 'skills', 'lux-web', 'SKILL.md'))).toBe(false);
     });
 
@@ -505,7 +501,6 @@ describe('lux init and multi-agent configuration', () => {
 
       // Verify .agents skills were created
       expect(fs.existsSync(path.join(agentsDir, 'skills', 'lux', 'SKILL.md'))).toBe(true);
-      expect(fs.existsSync(path.join(agentsDir, 'skills', 'lux', 'references', 'explain-playbook.md'))).toBe(true);
       expect(fs.existsSync(path.join(agentsDir, 'skills', 'lux-web', 'SKILL.md'))).toBe(true);
 
       // 3. Uninstall and verify custom server is still intact
@@ -520,7 +515,6 @@ describe('lux init and multi-agent configuration', () => {
       expect(parsedAfter.mcpServers.supabase).toEqual({ command: 'npx', args: ['-y', 'supabase-mcp'] });
       expect(parsedAfter.mcpServers.lux).toBeUndefined();
       expect(fs.existsSync(path.join(agentsDir, 'skills', 'lux', 'SKILL.md'))).toBe(false);
-      expect(fs.existsSync(path.join(agentsDir, 'skills', 'lux', 'references', 'explain-playbook.md'))).toBe(false);
     });
 
     it('configures lux-edit@latest when autoUpdate is true', async () => {
@@ -571,11 +565,10 @@ describe('lux init and multi-agent configuration', () => {
 
       expect(claude.skillsStrategy).toBe('flat');
       const skills = claude.skillsPaths!('/Users/testuser', 'darwin');
-      expect(skills.length).toBe(3);
+      expect(skills.length).toBe(2);
       expect(skills.map((s) => s.path)).toEqual([
         '/Users/testuser/.claude/skills/lux/SKILL.md',
         '/Users/testuser/.claude/skills/lux-web/SKILL.md',
-        '/Users/testuser/.claude/skills/lux/references/explain-playbook.md',
       ]);
 
       const legacyClean = claude.cleanLegacyPaths!('/Users/testuser', 'darwin');
@@ -663,15 +656,12 @@ describe('lux init and multi-agent configuration', () => {
   });
 
   describe('Manifest Version Consistency & Drift Gate', () => {
-    it('keeps repository skills/lux/SKILL.md and references/explain-playbook.md identical to init-templates.ts', () => {
+    it('keeps repository skills/lux/SKILL.md and skills/lux-web/SKILL.md identical to init-templates.ts', () => {
       const rootDir = path.resolve(__dirname, '../../../../');
       const repoSkill = fs.readFileSync(path.join(rootDir, 'skills', 'lux', 'SKILL.md'), 'utf-8');
-      const repoPlaybook = fs.readFileSync(
-        path.join(rootDir, 'skills', 'lux', 'references', 'explain-playbook.md'),
-        'utf-8'
-      );
+      const repoSkillWeb = fs.readFileSync(path.join(rootDir, 'skills', 'lux-web', 'SKILL.md'), 'utf-8');
       expect(repoSkill).toBe(SKILL_CONTENT);
-      expect(repoPlaybook).toBe(EXPLAIN_PLAYBOOK_CONTENT);
+      expect(repoSkillWeb).toBe(SKILL_WEB_CONTENT);
     });
 
     it('ensures all exported plugin manifests dynamically match the active package version', () => {
@@ -730,9 +720,6 @@ describe('lux init and multi-agent configuration', () => {
       // Verify skill frontmatter format
       const skillLux = fs.readFileSync(paths.claudeCodeSkill, 'utf-8');
       expect(skillLux).toMatch(/^---\r?\nname:\s*lux\r?\ndescription:/m);
-      expect(
-        fs.existsSync(path.join(claudeHome, '.claude', 'skills', 'lux', 'references', 'explain-playbook.md'))
-      ).toBe(true);
 
       const skillWeb = fs.readFileSync(paths.claudeCodeWebSkill, 'utf-8');
       expect(skillWeb).toMatch(/^---\r?\nname:\s*lux-web\r?\ndescription:/m);

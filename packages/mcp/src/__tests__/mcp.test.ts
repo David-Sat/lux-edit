@@ -85,18 +85,6 @@ describe('MCP Server Tools & Prompts', () => {
     expect(rawText).toContain('### Raw payload:');
   });
 
-  it('retrieves active comments via alias lux_get_comments', async () => {
-    const res = await client.callTool({
-      name: 'lux_get_comments',
-      arguments: {},
-    });
-
-    expect(res.content).toBeDefined();
-    const textContent = (res.content as any)[0].text;
-    expect(textContent).toContain('Visual review and comments');
-    expect(textContent).toContain('mcp_test_batch_1');
-  });
-
   it('retrieves pending review from a specific workspaceDir', async () => {
     const customDir = path.resolve(process.cwd(), '.test-mcp-store-custom');
     if (fs.existsSync(customDir)) {
@@ -404,38 +392,6 @@ describe('MCP Server Tools & Prompts', () => {
     expect(sessionText).toContain('Updated Tailwind styles for PricingCard to violet/indigo');
   });
 
-  it('resolves active review via alias lux_mark_resolved', async () => {
-    // Save another batch
-    eventStore.saveBatch({
-      id: 'mcp_test_batch_alias',
-      timestamp: Date.now(),
-      route: '/home',
-      status: 'submitted',
-      userPrompt: 'Alias resolve test',
-      mutations: [
-        {
-          id: 'mut_alias',
-          type: 'TEXT_EDIT',
-          targetSelector: 'h1',
-          before: 'Old',
-          after: 'New',
-        },
-      ],
-    });
-
-    const res = await client.callTool({
-      name: 'lux_mark_resolved',
-      arguments: {
-        sessionId: 'mcp_test_batch_alias',
-        status: 'resolved',
-      },
-    });
-
-    expect(res.content).toBeDefined();
-    const text = (res.content as any)[0].text;
-    expect(text).toContain('marked as resolved');
-  });
-
   it('proposes component variants via lux_propose_variants and rejects stale expectedHash', async () => {
     const varDir = path.resolve(process.cwd(), '.test-mcp-store-variants');
     if (fs.existsSync(varDir)) {
@@ -629,7 +585,8 @@ describe('MCP Server Tools & Prompts', () => {
       const waitText = (waitRes.content as any)[0].text;
       expect(waitText).toContain('live_sess_3');
       expect(waitText).toContain('Woke waiter');
-      expect(waitText).toContain('lux_wait_for_feedback');
+      expect(waitText).toContain('expectedHash');
+      expect(waitText).toContain('nextCursor');
       expect(waitText).not.toContain('Antigravity');
     } finally {
       await liveServer.close();

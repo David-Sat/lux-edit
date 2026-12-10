@@ -170,7 +170,7 @@ function formatPendingReviewContent(
   const summary = formatBatchSummary(batch);
   const nextCursor = batch.latestCursor ?? options.latestCursor ?? 0;
   const revHash = batch.revisionHash || '';
-  const nextStepHint = `\n\n### Next Steps for Agent\n- Apply the requested code changes to the project files (or propose interactive choices via \`lux_propose_variants\`).\n- To answer a question directly on a comment pin (without closing it), call \`lux_reply_to_comment({ annotationId, message })\` using the pin's \`id: ...\`.\n- To visually verify changes in the live browser, call \`lux_capture_visual\`.\n- When code changes are finished, call \`lux_resolve_review\` with \`sessionId: "${batch.id}"\` and \`expectedHash: "${revHash}"\`.\n- To wait for follow-up browser feedback over MCP, call \`lux_wait_for_feedback\` with \`afterCursor: ${nextCursor}\`.`;
+  const nextStepHint = `\n\n\`sessionId\`: \`${batch.id}\` • \`expectedHash\`: \`${revHash}\` • \`nextCursor\`: \`${nextCursor}\``;
 
   const { imageItems, sanitizedBatch } = extractBatchImagesAndSanitize({
     ...batch,
@@ -283,16 +283,8 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
   );
 
   server.tool(
-    'lux_get_comments',
-    'Alias for lux_get_pending_review: Get active pinned comments and visual edits.',
-    reviewParams,
-    READ_ONLY_ANNOTATIONS,
-    getPendingReviewHandler
-  );
-
-  server.tool(
     'lux_wait_for_feedback',
-    'Long-poll the running lux server over MCP until the user submits new edits, pinned comments, voice notes, or a variant decision (or until waitMs expires).',
+    'Wait for new browser feedback after afterCursor (or for a browser tab to connect when waitForClient is true).',
     {
       afterCursor: z
         .number()
@@ -554,11 +546,11 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
     expectedHash: z
       .string()
       .optional()
-      .describe('Optional revisionHash from lux_get_pending_review to verify no newer edits arrived while you were working'),
+      .describe('revisionHash from lux_get_pending_review to verify no newer edits arrived (provide expectedHash and/or modifiedSelectors when resolving visual feedback)'),
     modifiedSelectors: z
       .array(z.string())
       .optional()
-      .describe('Optional list of CSS selectors modified by your code changes to highlight with a Green Verification Halo in the browser'),
+      .describe('CSS selectors modified by your code changes to flash with a Green Verification Halo (provide modifiedSelectors and/or expectedHash when resolving visual feedback, or standalone without a session)'),
     workspaceDir: z.string().optional().describe('Absolute path to project workspace directory'),
     serverUrl: z.string().optional().describe('URL of running lux server'),
   };
@@ -662,7 +654,7 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
 
   server.tool(
     'lux_resolve_review',
-    'Mark a visual review session as implemented or resolved, optionally checking expectedHash and highlighting modified elements with a Green Halo in the browser.',
+    'Mark a review session implemented after applying code edits, flashing a verification halo on modifiedSelectors. Pass expectedHash and/or modifiedSelectors when resolving a session with visual feedback; also accepts modifiedSelectors standalone when no review session is pending.',
     resolveReviewParams,
     WRITE_IDEMPOTENT_ANNOTATIONS,
     resolveReviewHandler
@@ -670,7 +662,7 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
 
   server.tool(
     'lux_add_comment',
-    'Proactively place an agent-initiated comment pin on a DOM element in the browser to explain, guide, or ask a question.',
+    'Pin an agent-authored comment onto a DOM element in the browser (e.g., to ask a question, flag a UI issue, or explain a change). Set open: true only when you want the popover to open immediately.',
     {
       targetSelector: z
         .string()
@@ -770,7 +762,7 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
 
   server.tool(
     'lux_reply_to_comment',
-    'Reply directly to a pinned comment with an answer or clarification. The Q&A thread stays attached to the pin until the user resolves it.',
+    'Reply to an existing comment pin (annotationId) in-browser, leaving the thread open until resolved. Does not block applying unrelated edits in the same turn.',
     {
       annotationId: z
         .string()
@@ -871,7 +863,7 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
 
   server.tool(
     'lux_resolve_comment',
-    'Close and remove a comment pin thread by annotation ID.',
+    'Remove a specific comment pin (annotationId) from the browser once its thread is no longer needed (e.g., closing your own agent pin), leaving other pins untouched.',
     {
       annotationId: z
         .string()
@@ -928,13 +920,5 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
         ],
       };
     }
-  );
-
-  server.tool(
-    'lux_mark_resolved',
-    'Alias for lux_resolve_review: Mark a visual review session as implemented or resolved.',
-    resolveReviewParams,
-    WRITE_IDEMPOTENT_ANNOTATIONS,
-    resolveReviewHandler
   );
 }

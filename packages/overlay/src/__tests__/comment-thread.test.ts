@@ -528,4 +528,185 @@ describe('CommentPins viewport-aware tooltip placement integration', () => {
 
     render(null, mount);
   });
+
+  it('does not auto-open a pin popover when ThreadPanel is already open', async () => {
+    const state = OverlayStateManager.getInstance();
+    state.isThreadPanelOpen = true;
+
+    await act(() => {
+      (state as any).handleCommentReply({
+        open: true,
+        annotation: {
+          id: 'ann_agent_panel_open',
+          timestamp: Date.now(),
+          type: 'element',
+          targetSelector: '#missing-ok',
+          pathname: '/',
+          comment: 'Do not overlap ThreadPanel',
+          author: 'agent',
+          agentId: 'LUX Guide',
+          thread: [],
+          autoOpen: true,
+        },
+      });
+    });
+
+    expect(state.openPinThreadId).toBeNull();
+  });
+
+  it('renders only one tooltip when a multi-element pin is auto-opened remotely', async () => {
+    const elA = document.createElement('div');
+    elA.id = 'multi-a';
+    elA.getBoundingClientRect = () =>
+      ({ left: 100, top: 200, width: 140, height: 60, right: 240, bottom: 260, x: 100, y: 200, toJSON: () => ({}) }) as DOMRect;
+    const elB = document.createElement('div');
+    elB.id = 'multi-b';
+    elB.getBoundingClientRect = () =>
+      ({ left: 320, top: 200, width: 140, height: 60, right: 460, bottom: 260, x: 320, y: 200, toJSON: () => ({}) }) as DOMRect;
+    document.body.appendChild(elA);
+    document.body.appendChild(elB);
+
+    const state = OverlayStateManager.getInstance();
+    state.handleRouteChange('/');
+
+    const mount = document.createElement('div');
+    document.body.appendChild(mount);
+    render(h(CommentPins, {}), mount);
+    await flushRender();
+
+    await act(() => {
+      (state as any).handleCommentReply({
+        open: true,
+        annotation: {
+          id: 'ann_multi_remote',
+          timestamp: Date.now(),
+          type: 'multi',
+          targetSelector: '#multi-a',
+          pathname: '/',
+          comment: 'Comparing two nodes',
+          targets: [
+            { targetSelector: '#multi-a', pathname: '/' },
+            { targetSelector: '#multi-b', pathname: '/' },
+          ],
+          thread: [
+            { id: 'm_agent', author: 'agent', agentId: 'LUX Guide', message: 'Look at both!', timestamp: Date.now() },
+          ],
+          autoOpen: true,
+        },
+      });
+    });
+    await flushRender();
+
+    expect(mount.querySelectorAll('.ve-pin')).toHaveLength(2);
+    expect(mount.querySelectorAll('.ve-pin-tooltip')).toHaveLength(1);
+
+    render(null, mount);
+  });
+
+  it('hides review name and action icon buttons on hover and reveals them only when clicked', async () => {
+    const agentEl = document.createElement('div');
+    agentEl.id = 'hover-agent-target';
+    agentEl.getBoundingClientRect = () =>
+      ({ left: 100, top: 200, width: 160, height: 60, right: 260, bottom: 260, x: 100, y: 200, toJSON: () => ({}) }) as DOMRect;
+    const userEl = document.createElement('div');
+    userEl.id = 'hover-user-target';
+    userEl.getBoundingClientRect = () =>
+      ({ left: 320, top: 200, width: 160, height: 60, right: 480, bottom: 260, x: 320, y: 200, toJSON: () => ({}) }) as DOMRect;
+    document.body.appendChild(agentEl);
+    document.body.appendChild(userEl);
+
+    const state = OverlayStateManager.getInstance();
+    state.handleRouteChange('/');
+    state.annotations = [
+      {
+        id: 'ann_hover_agent',
+        timestamp: Date.now(),
+        type: 'element',
+        targetSelector: '#hover-agent-target',
+        pathname: '/',
+        comment: 'Agent hover preview',
+        author: 'agent',
+        agentId: 'Design Review',
+        thread: [],
+      },
+      {
+        id: 'ann_hover_user',
+        timestamp: Date.now(),
+        type: 'element',
+        targetSelector: '#hover-user-target',
+        pathname: '/',
+        comment: 'User hover preview',
+      },
+    ];
+
+    const mount = document.createElement('div');
+    document.body.appendChild(mount);
+    render(h(CommentPins, {}), mount);
+    await flushRender();
+
+    const groups = Array.from(mount.querySelectorAll('.ve-pin-group')) as HTMLElement[];
+    expect(groups).toHaveLength(2);
+
+    // 1. Hover closed agent pin -> clean comment only (no header, review name, or icon buttons)
+    await act(() => {
+      groups[0].dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    });
+    await flushRender();
+
+    let tooltip = mount.querySelector('.ve-pin-tooltip');
+    expect(tooltip).not.toBeNull();
+    expect(tooltip?.textContent).toContain('Agent hover preview');
+    expect(tooltip?.querySelector('.ve-pin-tooltip-header')).toBeNull();
+    expect(tooltip?.querySelector('.ve-thread-pill-label')).toBeNull();
+    expect(tooltip?.querySelector('.ve-pin-tooltip-expand-btn')).toBeNull();
+    expect(tooltip?.querySelector('.ve-pin-tooltip-resolve-btn')).toBeNull();
+    expect(tooltip?.querySelector('.ve-thread-input')).toBeNull();
+
+    // 2. Click agent pin -> opens thread with header, review name, action buttons, and reply composer
+    await act(() => {
+      (groups[0].querySelector('.ve-pin') as HTMLElement).click();
+    });
+    await flushRender();
+
+    tooltip = mount.querySelector('.ve-pin-tooltip');
+    expect(tooltip?.querySelector('.ve-pin-tooltip-header')).not.toBeNull();
+    expect(tooltip?.querySelector('.ve-thread-pill-label')?.textContent).toBe('Design Review · #1');
+    expect(tooltip?.querySelector('.ve-pin-tooltip-expand-btn')).not.toBeNull();
+    expect(tooltip?.querySelector('.ve-pin-tooltip-resolve-btn')).not.toBeNull();
+    expect(tooltip?.querySelector('.ve-thread-input')).not.toBeNull();
+
+    // Close thread before testing user pin hover
+    await act(() => {
+      (groups[0].querySelector('.ve-pin') as HTMLElement).click();
+    });
+    await flushRender();
+
+    // 3. Hover unanswered user pin -> clean comment only (no header or edit/resolve buttons)
+    await act(() => {
+      groups[1].dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    });
+    await flushRender();
+
+    tooltip = mount.querySelector('.ve-pin-tooltip');
+    expect(tooltip).not.toBeNull();
+    expect(tooltip?.classList.contains('ve-pin-tooltip--preview')).toBe(true);
+    expect(tooltip?.textContent).toContain('User hover preview');
+    expect(tooltip?.querySelector('.ve-pin-tooltip-header')).toBeNull();
+    expect(tooltip?.querySelector('.ve-pin-tooltip-edit-btn')).toBeNull();
+    expect(tooltip?.querySelector('.ve-pin-tooltip-resolve-btn')).toBeNull();
+
+    // 4. Click user pin -> opens edit mode with header and resolve button
+    await act(() => {
+      (groups[1].querySelector('.ve-pin') as HTMLElement).click();
+    });
+    await flushRender();
+
+    tooltip = mount.querySelector('.ve-pin-tooltip');
+    expect(tooltip?.classList.contains('ve-pin-tooltip--preview')).toBe(false);
+    expect(tooltip?.querySelector('.ve-pin-tooltip-header')).not.toBeNull();
+    expect(tooltip?.querySelector('.ve-pin-tooltip-resolve-btn')).not.toBeNull();
+    expect(tooltip?.querySelector('textarea[aria-label="Edit comment text"]')).not.toBeNull();
+
+    render(null, mount);
+  });
 });

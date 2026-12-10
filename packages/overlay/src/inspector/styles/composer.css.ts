@@ -239,6 +239,10 @@ export const COMPOSER_CSS = `
   }
 }
 
+.ve-pin-tooltip.ve-pin-tooltip--preview {
+  min-inline-size: 0;
+}
+
 .ve-comment-header.is-multi {
   flex-direction: column;
   align-items: stretch;

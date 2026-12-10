@@ -5,25 +5,12 @@ description: In-browser visual inspection, teardown, discussion, and explanation
 
 # lux-web — External Web Teardown & Discussion
 
-> **External Sites Only:** Never search or edit local codebase files for `/lux-web`. Use `/lux` for local apps and dev servers.
+> External sites only. Never search or edit local codebase files for `/lux-web`; use `/lux` for local apps.
 
-## Workflow
-
-### 1. Proxy the Target URL
-If no `lux` server is running for the target URL (never kill an active server on another task—pick a free port like `4330` if `4320` is busy):
-```bash
-lux <external-url> --port <port>
-```
-Tell the user to open `http://127.0.0.1:<port>` (**C** comment or highlight text, **R** voice walkthrough, **V** inspect styles, **S** screenshot; **Live** or **Batch** mode).
-
-### 2. Read, Analyze & Resolve
-1. Call `lux_get_pending_review({ workspaceDir: "<abs-workspace-root>" })` (and optionally `lux_capture_visual` to inspect rendered pixels). Note `sessionId`, `revisionHash`, and `nextCursor`.
-2. **Respond without local edits:**
-   - **UI teardowns:** Explain layout/CSS/interactions with reusable snippets, or call `lux_propose_variants` (2–4 live variations + `resolveSessionId`) to preview alternatives in-browser.
-   - **Articles/docs:** Answer questions and summarize highlighted passages, referencing each element's selector and text snippet.
-3. Unless already resolved via `lux_propose_variants({ resolveSessionId })`, call `lux_resolve_review({ sessionId, expectedHash: "<revisionHash>", reply, workspaceDir })` to record your answer in the drawer.
-
-### 3. Wait for Follow-ups
-- **Claude Code / Codex:** Lifecycle hooks wake on new feedback—end your turn.
-- **Antigravity:** Launch `npx lux-edit hook wait` (`WaitMsBeforeAsync: 500`, `IsDaemon: false`) and end your turn.
-- **Pure-MCP clients:** Call `lux_wait_for_feedback({ afterCursor: <nextCursor>, workspaceDir })`.
+## Setup & Flow
+- **Proxy target URL:** If not already running (pick a free port like `4330` if `4320` is busy—never kill another active `lux` server), run `lux <external-url> --port <port>` and share `http://127.0.0.1:<port>`.
+- **Respond without local edits:** Answer or annotate pins (`lux_reply_to_comment` / `lux_add_comment`), preview live CSS options (`lux_propose_variants`), or record a summary (`lux_resolve_review`).
+- **Wait for follow-ups:**
+  - **Claude Code / Codex:** Lifecycle hooks wake automatically—end your turn.
+  - **Antigravity:** Launch `npx lux-edit hook wait` (`WaitMsBeforeAsync: 500`, `IsDaemon: false`) and end your turn.
+  - **Pure-MCP clients:** Call `lux_wait_for_feedback({ afterCursor, workspaceDir })`.

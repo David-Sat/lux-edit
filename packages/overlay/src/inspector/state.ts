@@ -358,6 +358,19 @@ export class OverlayStateManager {
     const prevStatus = this.sessionStatus;
     const hasTargets = Array.isArray(payload.verificationTargets) && payload.verificationTargets.length > 0;
     const hasReplies = Boolean(payload.replies && payload.replies.length > 0);
+    if (payload.standalone) {
+      if (hasTargets) {
+        persistVerificationTargets(payload.verificationTargets!);
+        this.triggerVerificationHalo(payload.verificationTargets!, 6000);
+      }
+      if (payload.replies) {
+        this.agentReplies = payload.replies;
+      }
+      if (hasTargets || hasReplies) {
+        this.notify({ skipSync: true });
+      }
+      return;
+    }
     this.sessionStatus = payload.status;
     if (hasTargets) {
       const isFetched = payload.status === 'in_progress';
@@ -515,7 +528,7 @@ export class OverlayStateManager {
     open?: boolean;
   }): void {
     const incoming = payload.annotation;
-    const shouldAutoOpen = Boolean(payload.open);
+    const shouldAutoOpen = Boolean(payload.open) && !this.isThreadPanelOpen;
     if (shouldAutoOpen) {
       this.openPinThreadId = incoming.id;
       this.autoOpenedPinIds.add(incoming.id);
@@ -969,6 +982,9 @@ export class OverlayStateManager {
       }
     }
 
+    if (this.activeTool !== 'none') {
+      this.openPinThreadId = null;
+    }
     if (this.activeTool !== 'edit') {
       this.setActiveElement(null);
     }
@@ -1307,6 +1323,9 @@ export class OverlayStateManager {
     el: HTMLElement | null,
     options?: { selectedText?: string; bounds?: { x: number; y: number; width: number; height: number }; screenshot?: string }
   ): void {
+    if (el !== null) {
+      this.openPinThreadId = null;
+    }
     this.annotationManager.setCommentTarget(el, options);
   }
 

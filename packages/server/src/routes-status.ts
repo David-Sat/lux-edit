@@ -99,6 +99,7 @@ export async function handleStatusRoute(
             sessionId: 'standalone',
             payload: {
               status: body.status || 'implemented',
+              standalone: true,
               replies: body.reply
                 ? [
                     {

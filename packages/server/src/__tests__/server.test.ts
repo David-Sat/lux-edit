@@ -1443,9 +1443,21 @@ describe('Parallel Sessions, Port Isolation, and Stale Session TTL', () => {
     const haloMsg = received2.find(
       (m) =>
         m.type === 'STATUS_CHANGE' &&
+        (m as { sessionId?: string }).sessionId === 'standalone' &&
         m.payload?.verificationTargets?.some((t: any) => t.selector === '#diagram-canvas')
     );
     expect(haloMsg).toBeDefined();
+    expect(haloMsg?.payload?.standalone).toBe(true);
+
+    // Switching review mode after startup is preserved in injected HTML across reloads
+    const modeSwitchRes = await fetch(`${srvUrl}/__visual_edit__/api/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'setReviewMode', reviewMode: 'batch' }),
+    });
+    expect(modeSwitchRes.status).toBe(200);
+    const reloadedHtml = await fetch(srvUrl).then((r) => r.text());
+    expect(reloadedHtml).toContain('window.__LUX_DEFAULT_REVIEW_MODE__ = "batch"');
 
     ws.close();
     ws2.close();

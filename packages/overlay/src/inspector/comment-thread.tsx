@@ -161,7 +161,9 @@ export function CommentFollowUpComposer({
     el.style.height = 'auto';
     const maxH = compact ? 92 : 128;
     const minH = compact ? 32 : 36;
-    el.style.height = `${Math.min(Math.max(el.scrollHeight, minH), maxH)}px`;
+    const nextH = Math.min(Math.max(el.scrollHeight, minH), maxH);
+    el.style.height = `${nextH}px`;
+    el.style.overflowY = el.scrollHeight > maxH ? 'auto' : 'hidden';
   }, [compact]);
 
   useEffect(() => {

@@ -24,6 +24,7 @@ export interface StatusChangePayload {
   status: SessionStatus;
   replies?: AgentReply[];
   verificationTargets?: VerificationTarget[];
+  standalone?: boolean;
 }
 
 export interface ReloadPagePayload {

@@ -255,7 +255,7 @@ export class VisualEditServer {
   private injectOverlayScript(html: string): string {
     const scriptSrc = `${this.basePath}${API_ROUTES.OVERLAY_JS}`;
     const defaultModeScript = this.options.defaultReviewMode
-      ? ` window.__LUX_DEFAULT_REVIEW_MODE__ = ${JSON.stringify(this.options.defaultReviewMode)};`
+      ? ` window.__LUX_DEFAULT_REVIEW_MODE__ = ${JSON.stringify(this.eventStore.getReviewMode())};`
       : '';
     const configScript = `<script>window.__LUX_APP_ID__ = ${JSON.stringify(this.appId)}; window.__LUX_VERSION__ = ${JSON.stringify(this.version)};${defaultModeScript}</script>`;
     const scriptTag = `${configScript}\n<script type="module" src="${scriptSrc}"></script>`;

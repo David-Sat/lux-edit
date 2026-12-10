@@ -1878,25 +1878,27 @@ export const DRAWER_CSS = `
   pointer-events: auto;
   overflow: visible;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   background: rgba(12, 18, 32, 0.56);
 }
 
 .ve-thread-input {
+  display: block;
+  margin: 0;
   flex: 1;
   min-inline-size: 0;
   background: rgba(8, 13, 24, 0.58);
   border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 16px;
-  padding: 7px 12px;
+  padding: 8px 12px;
   color: #ffffff;
   font-family: inherit;
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 18px;
   resize: none;
   outline: none;
   box-sizing: border-box;
-  overflow-y: auto;
+  overflow-y: hidden;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
@@ -1907,7 +1909,7 @@ export const DRAWER_CSS = `
   background: transparent;
   border: none;
   border-radius: inherit;
-  padding: 8px 13px;
+  padding: 9px 13px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
@@ -1926,9 +1928,20 @@ export const DRAWER_CSS = `
 }
 
 .ve-thread-composer--compact .ve-thread-input {
-  padding: 5px 10px;
+  padding: 7px 10px;
   font-size: 11.5px;
+  line-height: 16px;
   border-radius: 14px;
+}
+
+.ve-thread-composer--compact .ve-thread-input-shell {
+  border-radius: 16px;
+}
+
+.ve-thread-composer--compact .ve-thread-input-shell > .ve-thread-input {
+  padding: 8px 12px;
+  font-size: 11.5px;
+  line-height: 16px;
 }
 
 .ve-thread-send-btn {
