@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.22.0](https://github.com/David-Sat/lux-edit/compare/lux-edit-v0.21.0...lux-edit-v0.22.0) (2026-12-11)
+
+
+### Features
+
+* add agent-initiated comment pins, live mode flag, and concise agent prompts ([#102](https://github.com/David-Sat/lux-edit/issues/102)) ([9dd15f6](https://github.com/David-Sat/lux-edit/commit/9dd15f6b6ac1677e2e805b3e5212eeab9cf3f117))
+* **overlay:** improve selection highlight visibility on light and dark pages ([#100](https://github.com/David-Sat/lux-edit/issues/100)) ([6b9fce5](https://github.com/David-Sat/lux-edit/commit/6b9fce55026a0e90611c0ea5bf42903da997684d))
+
 ## [0.21.0](https://github.com/David-Sat/lux-edit/compare/lux-edit-v0.20.0...lux-edit-v0.21.0) (2026-12-01)
 
 
