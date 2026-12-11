@@ -36,6 +36,7 @@ program
   .name('lux')
   .alias('lux-edit')
   .description('In-browser visual editing overlay for web apps and AI coding agents')
+  .enablePositionalOptions()
   .version(cliVersion);
 
 program
@@ -44,6 +45,7 @@ program
   .option('-h, --host <address>', 'Bind address', '127.0.0.1')
   .option('-r, --root <path>', 'Project root directory for .visual-edit data', process.cwd())
   .option('-b, --base-path <prefix>', 'Path prefix if running behind a reverse proxy (e.g. /codeeditor/default/ports/4401)', process.env.LUX_BASE_PATH || '')
+  .option('-l, --live', 'Start server in Live Mode by default instead of Batch Mode', false)
   .action(async (target, options) => {
     let normalizedTarget = target;
     if (!isNaN(Number(target))) {
@@ -57,6 +59,7 @@ program
       host: options.host,
       rootDir: options.root,
       basePath: options.basePath,
+      defaultReviewMode: options.live ? 'live' : undefined,
     });
 
     const cleanup = async () => {

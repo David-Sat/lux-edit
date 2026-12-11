@@ -8,6 +8,7 @@ import httpProxy from 'http-proxy';
 import sirv from 'sirv';
 import {
   API_ROUTES,
+  ReviewMode,
   SERVER_METADATA_DIR,
   SERVER_METADATA_FILE,
   LuxServerMetadata,
@@ -25,6 +26,7 @@ export interface VisualEditServerOptions {
   basePath?: string;
   strictPort?: boolean;
   appId?: string;
+  defaultReviewMode?: ReviewMode;
 }
 
 let serverPkgVersion = '0.13.0';
@@ -57,6 +59,9 @@ export class VisualEditServer {
     this.rootDir = path.resolve(options.rootDir || process.cwd());
     this.appId = options.appId || this.computeAppId(options.target, this.rootDir);
     this.eventStore = EventStore.getInstance(this.rootDir);
+    if (options.defaultReviewMode === 'live' || options.defaultReviewMode === 'batch') {
+      this.eventStore.setReviewMode(options.defaultReviewMode);
+    }
 
     let basePath = (options.basePath || process.env.LUX_BASE_PATH || '').trim();
     if (basePath) {
@@ -249,7 +254,10 @@ export class VisualEditServer {
 
   private injectOverlayScript(html: string): string {
     const scriptSrc = `${this.basePath}${API_ROUTES.OVERLAY_JS}`;
-    const configScript = `<script>window.__LUX_APP_ID__ = ${JSON.stringify(this.appId)}; window.__LUX_VERSION__ = ${JSON.stringify(this.version)};</script>`;
+    const defaultModeScript = this.options.defaultReviewMode
+      ? ` window.__LUX_DEFAULT_REVIEW_MODE__ = ${JSON.stringify(this.eventStore.getReviewMode())};`
+      : '';
+    const configScript = `<script>window.__LUX_APP_ID__ = ${JSON.stringify(this.appId)}; window.__LUX_VERSION__ = ${JSON.stringify(this.version)};${defaultModeScript}</script>`;
     const scriptTag = `${configScript}\n<script type="module" src="${scriptSrc}"></script>`;
     if (html.includes('</head>')) {
       return html.replace('</head>', `${scriptTag}\n</head>`);

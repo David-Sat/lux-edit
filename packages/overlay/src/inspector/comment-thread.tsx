@@ -64,13 +64,15 @@ export function CommentThreadMessages({
   }, [ann.id, thread.length]);
 
   const initialTime = formatThreadTime(ann.timestamp);
-  const initialTitle = initialTime ? `Question · ${initialTime}` : 'Question';
+  const initialIsAgent = ann.author === 'agent';
+  const initialSpeaker = initialIsAgent ? ann.agentId || 'LUX Agent' : 'Question';
+  const initialTitle = initialTime ? `${initialSpeaker} · ${initialTime}` : initialSpeaker;
   const floatingClass = floatingGlass ? ' ve-thread-msg--floating' : '';
 
   const allMessages = [
     {
       id: `${ann.id}_initial`,
-      isAgent: false,
+      isAgent: initialIsAgent,
       text: ann.comment,
       title: initialTitle,
     },
@@ -159,7 +161,9 @@ export function CommentFollowUpComposer({
     el.style.height = 'auto';
     const maxH = compact ? 92 : 128;
     const minH = compact ? 32 : 36;
-    el.style.height = `${Math.min(Math.max(el.scrollHeight, minH), maxH)}px`;
+    const nextH = Math.min(Math.max(el.scrollHeight, minH), maxH);
+    el.style.height = `${nextH}px`;
+    el.style.overflowY = el.scrollHeight > maxH ? 'auto' : 'hidden';
   }, [compact]);
 
   useEffect(() => {

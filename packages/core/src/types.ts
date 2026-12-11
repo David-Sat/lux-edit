@@ -103,6 +103,9 @@ export interface CommentAnnotation {
   thread?: CommentThreadMessage[];
   hasUnreadReply?: boolean;
   answeredAt?: number;
+  author?: 'user' | 'agent';
+  agentId?: string;
+  autoOpen?: boolean;
 }
 
 export interface DockPosition {

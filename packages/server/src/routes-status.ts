@@ -1,6 +1,6 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { ReviewMode, SessionStatus, hasAgentReply } from '@visual-edit/core';
-import { ApiRouteContext, readJsonBody, sendJson } from './routes-context.js';
+import { ApiRouteContext, clampTimeoutMs, readJsonBody, sendJson } from './routes-context.js';
 
 interface StatusRequestBody {
   action?: 'setReviewMode' | 'endLiveReview' | 'resolve';
@@ -20,6 +20,15 @@ export async function handleStatusRoute(
   ctx: ApiRouteContext
 ): Promise<boolean> {
   if (req.method === 'GET') {
+    const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    const waitForClientParam = reqUrl.searchParams.get('waitForClientMs');
+    if (waitForClientParam !== null && ctx.wsHub.getConnectedClientCount() === 0) {
+      const waitMs = clampTimeoutMs(waitForClientParam, 0, 0, 60000);
+      if (waitMs > 0) {
+        await ctx.wsHub.waitForClientConnection(waitMs);
+      }
+    }
+
     const pendingReview = ctx.eventStore.getPendingReview({
       port: ctx.port,
       appId: ctx.appId,
@@ -70,6 +79,43 @@ export async function handleStatusRoute(
           basePath: ctx.basePath,
         })?.id;
       if (!targetId) {
+        if (Array.isArray(body.modifiedSelectors) && body.modifiedSelectors.length > 0) {
+          for (const sel of body.modifiedSelectors) {
+            for (const vs of ctx.eventStore.getVariantSets(sel)) {
+              if (vs.status === 'pending') {
+                ctx.eventStore.dismissVariantSet(vs.id);
+              }
+            }
+          }
+          const now = Date.now();
+          const verificationTargets = body.modifiedSelectors.map((selector) => ({
+            selector,
+            label: body.reply?.trim() || 'Updated',
+            variant: 'applied' as const,
+            timestamp: now,
+          }));
+          ctx.wsHub.broadcast({
+            type: 'STATUS_CHANGE',
+            sessionId: 'standalone',
+            payload: {
+              status: body.status || 'implemented',
+              standalone: true,
+              replies: body.reply
+                ? [
+                    {
+                      id: `rep_${now}`,
+                      timestamp: now,
+                      agentId: body.agentId || 'LUX Agent',
+                      message: body.reply,
+                    },
+                  ]
+                : [],
+              verificationTargets,
+            },
+          });
+          sendJson(res, { sessionId: 'standalone', updated: true, standalone: true });
+          return true;
+        }
         sendJson(res, { updated: false, error: 'No active session found' }, 404);
         return true;
       }

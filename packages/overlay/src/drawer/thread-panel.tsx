@@ -181,7 +181,11 @@ export function ThreadPanel() {
                       <div class="ve-thread-list-top">
                         <span class="ve-thread-list-title">
                           {ann.hasUnreadReply && <span class="ve-thread-unread-dot" aria-hidden="true" />}
-                          <span class="ve-thread-pin-num">Pin #{pinIdx >= 0 ? pinIdx + 1 : '?'}</span>
+                          <span class="ve-thread-pin-num">
+                            {ann.author === 'agent'
+                              ? `${ann.agentId || 'LUX Agent'} · #${pinIdx >= 0 ? pinIdx + 1 : '?'}`
+                              : `Pin #${pinIdx >= 0 ? pinIdx + 1 : '?'}`}
+                          </span>
                         </span>
                         {showOffRoute && ann.pathname && (
                           <RouteBadge pathname={ann.pathname} currentPath={currentPath} prefix="On" />
@@ -245,7 +249,11 @@ export function ThreadPanel() {
             title={`Scroll to ${targetLabel}`}
           >
             <GlassChrome />
-            <span class="ve-thread-pill-label">Pin #{activePinIdx >= 0 ? activePinIdx + 1 : '?'}</span>
+            <span class="ve-thread-pill-label">
+              {activeThread.author === 'agent'
+                ? `${activeThread.agentId || 'LUX Agent'} · #${activePinIdx >= 0 ? activePinIdx + 1 : '?'}`
+                : `Pin #${activePinIdx >= 0 ? activePinIdx + 1 : '?'}`}
+            </span>
           </button>
           {showActiveOffRoute && activeThread.pathname && (
             <RouteBadge pathname={activeThread.pathname} currentPath={currentPath} prefix="Created on" />

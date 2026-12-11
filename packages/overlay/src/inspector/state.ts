@@ -14,7 +14,7 @@ import {
   ElementVariantSet,
   VariantDecision,
   VerificationTarget,
-  getLatestAgentMessage,
+  getLatestAgentActivityId,
   hasAgentReply,
   isAnnotationAwaitingAgent,
 } from '@visual-edit/core';
@@ -57,6 +57,7 @@ export type { DockPosition, ElementSnapshot };
 interface LuxGlobalWindow extends Window {
   __LUX_VERSION__?: string;
   __LUX_APP_ID__?: string;
+  __LUX_DEFAULT_REVIEW_MODE__?: ReviewMode;
 }
 
 function getLuxWindow(): LuxGlobalWindow | undefined {
@@ -96,6 +97,8 @@ export class OverlayStateManager {
   public isDrawerOpen = false;
   public isThreadPanelOpen = false;
   public activeThreadId: string | null = null;
+  public openPinThreadId: string | null = null;
+  private autoOpenedPinIds = new Set<string>();
   public isShortcutsPanelOpen = false;
   public glassMode: GlassMaterialMode = 'svg-refract';
   public glassTuning: LiquidGlassTuning = { ...DEFAULT_LIQUID_GLASS_TUNING };
@@ -355,6 +358,19 @@ export class OverlayStateManager {
     const prevStatus = this.sessionStatus;
     const hasTargets = Array.isArray(payload.verificationTargets) && payload.verificationTargets.length > 0;
     const hasReplies = Boolean(payload.replies && payload.replies.length > 0);
+    if (payload.standalone) {
+      if (hasTargets) {
+        persistVerificationTargets(payload.verificationTargets!);
+        this.triggerVerificationHalo(payload.verificationTargets!, 6000);
+      }
+      if (payload.replies) {
+        this.agentReplies = payload.replies;
+      }
+      if (hasTargets || hasReplies) {
+        this.notify({ skipSync: true });
+      }
+      return;
+    }
     this.sessionStatus = payload.status;
     if (hasTargets) {
       const isFetched = payload.status === 'in_progress';
@@ -450,6 +466,21 @@ export class OverlayStateManager {
     }
 
     this.annotations = merged;
+    if (this.openPinThreadId && !merged.some((a) => a.id === this.openPinThreadId)) {
+      this.openPinThreadId = null;
+    }
+    if (!this.openPinThreadId && !this.isThreadPanelOpen) {
+      const autoOpenCandidate = merged.find(
+        (a) => a.autoOpen && a.hasUnreadReply && !this.autoOpenedPinIds.has(a.id)
+      );
+      if (autoOpenCandidate) {
+        this.openPinThreadId = autoOpenCandidate.id;
+        this.autoOpenedPinIds.add(autoOpenCandidate.id);
+        this.annotations = this.annotations.map((a) =>
+          a.id === autoOpenCandidate.id ? { ...a, hasUnreadReply: false } : a
+        );
+      }
+    }
     if (this.activeThreadId && !merged.some((a) => a.id === this.activeThreadId && hasAgentReply(a))) {
       const remaining = this.getActiveThreads();
       this.activeThreadId = remaining.length === 1 ? remaining[0].id : null;
@@ -468,10 +499,13 @@ export class OverlayStateManager {
     const seenIds = new Set(serverMsgs.map((m) => m.id));
     const unsentLocalMsgs = (local?.thread || []).filter((m) => !seenIds.has(m.id));
     const combinedThread = [...serverMsgs, ...unsentLocalMsgs];
-    const localLatestAgentId = getLatestAgentMessage(local)?.id;
-    const serverLatestAgentId = getLatestAgentMessage(server)?.id;
-    const isViewing = this.isThreadPanelOpen && this.activeThreadId === server.id;
-    const latestIsAgent = combinedThread.length > 0 && combinedThread[combinedThread.length - 1].author === 'agent';
+    const localLatestAgentId = getLatestAgentActivityId(local);
+    const serverLatestAgentId = getLatestAgentActivityId(server);
+    const isViewing =
+      (this.isThreadPanelOpen && this.activeThreadId === server.id) ||
+      this.openPinThreadId === server.id;
+    const mergedForCheck = { ...server, thread: combinedThread };
+    const latestIsAgent = hasAgentReply(mergedForCheck) && !isAnnotationAwaitingAgent(mergedForCheck);
 
     let hasUnreadReply = false;
     if (latestIsAgent && !isViewing) {
@@ -491,9 +525,17 @@ export class OverlayStateManager {
   private handleCommentReply(payload: {
     annotation: CommentAnnotation;
     reply?: CommentThreadMessage;
+    open?: boolean;
   }): void {
     const incoming = payload.annotation;
-    const isViewing = this.isThreadPanelOpen && this.activeThreadId === incoming.id;
+    const shouldAutoOpen = Boolean(payload.open) && !this.isThreadPanelOpen;
+    if (shouldAutoOpen) {
+      this.openPinThreadId = incoming.id;
+      this.autoOpenedPinIds.add(incoming.id);
+    }
+    const isViewing =
+      (this.isThreadPanelOpen && this.activeThreadId === incoming.id) ||
+      this.openPinThreadId === incoming.id;
     const idx = this.annotations.findIndex((a) => a.id === incoming.id);
     const mergedIncoming = idx !== -1 ? this.mergeSyncedThread(this.annotations[idx], incoming) : incoming;
     const nextAnn: CommentAnnotation = {
@@ -514,6 +556,9 @@ export class OverlayStateManager {
     const prevLen = this.annotations.length;
     this.annotations = this.annotations.filter((a) => a.id !== annotationId);
     this.voiceReviews = this.voiceReviews.filter((v) => v.id !== annotationId);
+    if (this.openPinThreadId === annotationId) {
+      this.openPinThreadId = null;
+    }
 
     const remainingThreads = this.getActiveThreads();
     if (this.activeThreadId === annotationId) {
@@ -646,6 +691,10 @@ export class OverlayStateManager {
   private loadFromStorage(): void {
     const loaded = loadPersistedState();
     if (loaded.reviewMode) this.reviewMode = loaded.reviewMode;
+    const defaultMode = getLuxWindow()?.__LUX_DEFAULT_REVIEW_MODE__;
+    if (defaultMode === 'live' || defaultMode === 'batch') {
+      this.reviewMode = defaultMode;
+    }
     if (loaded.sessionId) this.sessionId = loaded.sessionId;
     if (loaded.sessionStatus) this.sessionStatus = loaded.sessionStatus;
     if (loaded.mutations) this.mutations = loaded.mutations;
@@ -736,6 +785,8 @@ export class OverlayStateManager {
     this.isDrawerOpen = false;
     this.isThreadPanelOpen = false;
     this.activeThreadId = null;
+    this.openPinThreadId = null;
+    this.autoOpenedPinIds.clear();
     this.isShortcutsPanelOpen = false;
     this.hotkeys = { ...DEFAULT_OVERLAY_HOTKEYS };
     this.dockPosition = {
@@ -931,6 +982,9 @@ export class OverlayStateManager {
       }
     }
 
+    if (this.activeTool !== 'none') {
+      this.openPinThreadId = null;
+    }
     if (this.activeTool !== 'edit') {
       this.setActiveElement(null);
     }
@@ -1022,6 +1076,7 @@ export class OverlayStateManager {
     this.isShortcutsPanelOpen = false;
     this.isDockMenuOpen = true;
     this.isThreadPanelOpen = true;
+    this.openPinThreadId = null;
 
     let targetId: string | null = annotationId !== undefined ? annotationId : null;
     if (annotationId === undefined && threads.length === 1) {
@@ -1033,6 +1088,28 @@ export class OverlayStateManager {
       this.annotations = this.annotations.map((a) =>
         a.id === targetId && a.hasUnreadReply ? { ...a, hasUnreadReply: false } : a
       );
+    }
+    this.notify({ skipSync: true });
+  }
+
+  public setOpenPinThreadId(annotationId: string | null): void {
+    if (this.openPinThreadId === annotationId && (!annotationId || !this.annotations.find((a) => a.id === annotationId)?.hasUnreadReply)) {
+      return;
+    }
+    this.openPinThreadId = annotationId;
+    if (annotationId) {
+      this.autoOpenedPinIds.add(annotationId);
+      let clearedUnread = false;
+      this.annotations = this.annotations.map((a) => {
+        if (a.id === annotationId && a.hasUnreadReply) {
+          clearedUnread = true;
+          return { ...a, hasUnreadReply: false };
+        }
+        return a;
+      });
+      if (clearedUnread) {
+        this.saveToStorage();
+      }
     }
     this.notify({ skipSync: true });
   }
@@ -1122,6 +1199,9 @@ export class OverlayStateManager {
     this.annotations = this.annotations.filter((a) => a.id !== annotationId);
     this.voiceReviews = this.voiceReviews.filter((v) => v.id !== annotationId);
     this.activeVoicePins = [];
+    if (this.openPinThreadId === annotationId) {
+      this.openPinThreadId = null;
+    }
 
     const remainingThreads = this.getActiveThreads();
     if (this.activeThreadId === annotationId) {
@@ -1243,6 +1323,9 @@ export class OverlayStateManager {
     el: HTMLElement | null,
     options?: { selectedText?: string; bounds?: { x: number; y: number; width: number; height: number }; screenshot?: string }
   ): void {
+    if (el !== null) {
+      this.openPinThreadId = null;
+    }
     this.annotationManager.setCommentTarget(el, options);
   }
 

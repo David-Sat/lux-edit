@@ -369,13 +369,14 @@ const GLASS_FILTER_SPECS: GlassFilterSpec[] = [
       (ctx.isSurfaceActive('pins', 2) ||
         ctx.isSurfaceActive('voicePins', 2) ||
         ctx.isSurfaceActive('updateNotice', 2)),
+    stretchToBounds: true,
     buildRequest: (ctx) => ({
-      width: ctx.sizes.tooltip.width,
-      height: ctx.sizes.tooltip.height,
+      width: 280,
+      height: 80,
       radius: 14,
       tuning: {
         ...ctx.mapTuning,
-        bezelWidth: Math.min(ctx.tuning.bezelWidth, 22),
+        bezelWidth: Math.min(ctx.tuning.bezelWidth, 16),
         thickness: Math.min(ctx.tuning.thickness, 48),
       },
       dpr: 1,

@@ -530,6 +530,21 @@ export const LIQUID_GLASS_COMPONENTS_CSS = `
   );
 }
 
+.ve-root.ve-glass-liquid .ve-pin.ve-pin-agent {
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.65),
+    0 4px 14px -2px rgba(99, 102, 241, 0.44),
+    0 1px 4px rgba(15, 23, 42, 0.24);
+}
+
+.ve-root.ve-glass-liquid .ve-pin.ve-pin-agent > .ve-glass-surface {
+  background: linear-gradient(
+    180deg,
+    rgba(56, 189, 248, 0.36) 0%,
+    rgba(99, 102, 241, 0.48) 100%
+  );
+}
+
 .ve-root.ve-glass-liquid .ve-pin-label {
   pointer-events: none;
   color: #ffffff;

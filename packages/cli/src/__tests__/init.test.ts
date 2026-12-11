@@ -22,6 +22,8 @@ import {
   AGENT_HARNESSES,
   PLUGIN_MANIFEST,
   CLAUDE_PLUGIN_MANIFEST,
+  SKILL_CONTENT,
+  SKILL_WEB_CONTENT,
 } from '../init.js';
 
 describe('lux init and multi-agent configuration', () => {
@@ -109,12 +111,12 @@ describe('lux init and multi-agent configuration', () => {
       const skill = fs.readFileSync(path.join(pluginDir, 'skills', 'lux', 'SKILL.md'), 'utf-8');
       expect(skill).toContain('name: lux');
       expect(skill).toContain('lux_wait_for_feedback');
-      expect(skill).toContain('resolveSessionId');
+      expect(skill).toContain('LUX VISUAL REVIEW INTERRUPTION');
 
       const skillWeb = fs.readFileSync(path.join(pluginDir, 'skills', 'lux-web', 'SKILL.md'), 'utf-8');
       expect(skillWeb).toContain('name: lux-web');
       expect(skillWeb).toContain('lux_wait_for_feedback');
-      expect(skillWeb).toContain('resolveSessionId');
+      expect(skillWeb).toContain('lux_propose_variants');
     });
 
     it('generates a bundle that passes official claude plugin validate if cli is present', () => {
@@ -654,6 +656,14 @@ describe('lux init and multi-agent configuration', () => {
   });
 
   describe('Manifest Version Consistency & Drift Gate', () => {
+    it('keeps repository skills/lux/SKILL.md and skills/lux-web/SKILL.md identical to init-templates.ts', () => {
+      const rootDir = path.resolve(__dirname, '../../../../');
+      const repoSkill = fs.readFileSync(path.join(rootDir, 'skills', 'lux', 'SKILL.md'), 'utf-8');
+      const repoSkillWeb = fs.readFileSync(path.join(rootDir, 'skills', 'lux-web', 'SKILL.md'), 'utf-8');
+      expect(repoSkill).toBe(SKILL_CONTENT);
+      expect(repoSkillWeb).toBe(SKILL_WEB_CONTENT);
+    });
+
     it('ensures all exported plugin manifests dynamically match the active package version', () => {
       const pkgVersion = getPackageVersion();
       expect(PLUGIN_MANIFEST.version).toBe(pkgVersion);

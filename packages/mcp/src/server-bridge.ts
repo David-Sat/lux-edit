@@ -171,10 +171,19 @@ export async function fetchFromRunningServer(
   return batch;
 }
 
-export async function fetchServerStatus(serverUrl: string): Promise<ServerStatusResponse | null> {
+export async function fetchServerStatus(
+  serverUrl: string,
+  options?: { waitForClientMs?: number }
+): Promise<ServerStatusResponse | null> {
   try {
-    const url = stripTrailingSlashes(serverUrl) + API_ROUTES.STATUS;
-    const res = await fetch(url, { signal: AbortSignal.timeout(800) });
+    const params = new URLSearchParams();
+    if (typeof options?.waitForClientMs === 'number' && options.waitForClientMs > 0) {
+      params.set('waitForClientMs', String(options.waitForClientMs));
+    }
+    const qs = params.toString();
+    const url = stripTrailingSlashes(serverUrl) + API_ROUTES.STATUS + (qs ? `?${qs}` : '');
+    const timeoutMs = options?.waitForClientMs ? Math.max(1500, options.waitForClientMs + 3000) : 800;
+    const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
     if (res.ok) {
       return (await res.json()) as ServerStatusResponse;
     }

@@ -1296,4 +1296,172 @@ describe('Parallel Sessions, Port Isolation, and Stale Session TTL', () => {
     await qaServer.close();
     fs.rmSync(qaDir, { recursive: true, force: true });
   });
+
+  it('supports agent-initiated comment pins, waitForClientMs, standalone resolve halo, and defaultReviewMode', async () => {
+    const agentDir = path.join(os.tmpdir(), `lux-agent-pin-test-${Date.now()}`);
+    fs.mkdirSync(agentDir, { recursive: true });
+    const htmlFile = path.join(agentDir, 'index.html');
+    fs.writeFileSync(htmlFile, '<html><head></head><body><div id="diagram-canvas">Hello</div></body></html>');
+
+    const srv = new VisualEditServer({
+      target: htmlFile,
+      port: 0,
+      host: '127.0.0.1',
+      rootDir: agentDir,
+      defaultReviewMode: 'live',
+    });
+    const srvUrl = await srv.listen();
+    const srvPort = parseInt(new URL(srvUrl).port, 10);
+
+    // 1. Injected HTML sets window.__LUX_DEFAULT_REVIEW_MODE__ = "live"
+    const htmlRes = await fetch(srvUrl);
+    const htmlText = await htmlRes.text();
+    expect(htmlText).toContain('window.__LUX_DEFAULT_REVIEW_MODE__ = "live"');
+
+    // 2. waitForClientMs waits until WS connects
+    const { WebSocket } = await import('ws');
+    const waitStatusPromise = fetch(`${srvUrl}/__visual_edit__/api/status?waitForClientMs=3000`).then((r) =>
+      r.json()
+    );
+    await new Promise((r) => setTimeout(r, 80));
+
+    const ws = new WebSocket(`ws://127.0.0.1:${srvPort}/__visual_edit__/ws`);
+    const received: Array<{ type: string; payload: any }> = [];
+    ws.on('message', (raw) => {
+      try {
+        received.push(JSON.parse(raw.toString()));
+      } catch {
+        // ignore
+      }
+    });
+
+    const waitStatus = await waitStatusPromise;
+    expect(waitStatus.connectedClients).toBeGreaterThanOrEqual(1);
+    expect(waitStatus.reviewMode).toBe('live');
+
+    // 3. Create agent-initiated pin via POST /__visual_edit__/api/comments action: "create"
+    const createRes = await fetch(`${srvUrl}/__visual_edit__/api/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'create',
+        targetSelector: '#diagram-canvas',
+        message: 'Welcome to the live diagram!',
+        agentId: 'LUX Guide',
+        open: true,
+      }),
+    });
+    expect(createRes.status).toBe(200);
+    const createData = await createRes.json();
+    expect(createData.success).toBe(true);
+    expect(createData.annotation.author).toBe('agent');
+    expect(createData.annotation.autoOpen).toBe(true);
+
+    await new Promise((r) => setTimeout(r, 80));
+    const replyEvent = received.find(
+      (m) => m.type === 'COMMENT_REPLY' && m.payload?.annotation?.id === createData.annotation.id
+    );
+    expect(replyEvent?.payload?.open).toBe(true);
+
+    // Must NOT surface as pending review before user replies
+    const pendingBefore = await fetch(`${srvUrl}/__visual_edit__/api/pending`).then((r) => r.json());
+    expect(pendingBefore).toBeNull();
+
+    // 4. Reconnecting client receives the agent pin in SYNC_THREADS
+    const ws2 = new WebSocket(`ws://127.0.0.1:${srvPort}/__visual_edit__/ws`);
+    const received2: Array<{ type: string; payload: any }> = [];
+    ws2.on('message', (raw) => {
+      try {
+        received2.push(JSON.parse(raw.toString()));
+      } catch {
+        // ignore
+      }
+    });
+    await new Promise<void>((resolve) => ws2.on('open', () => resolve()));
+    await new Promise((r) => setTimeout(r, 80));
+    const syncThreads = received2.find((m) => m.type === 'SYNC_THREADS');
+    expect(syncThreads?.payload?.some((t: any) => t.id === createData.annotation.id)).toBe(true);
+
+    // 5. User submits a follow-up on the agent pin -> surfaces as pending review
+    ws.send(
+      JSON.stringify({
+        type: 'SUBMIT_BATCH',
+        payload: {
+          id: 'sess_agent_follow',
+          timestamp: Date.now(),
+          route: '/',
+          url: srvUrl,
+          status: 'submitted',
+          reviewMode: 'live',
+          mutations: [],
+          annotations: [
+            {
+              ...createData.annotation,
+              thread: [
+                {
+                  id: 'm_user_q',
+                  author: 'user',
+                  message: 'How does Live Mode wake?',
+                  timestamp: Date.now(),
+                },
+              ],
+            },
+          ],
+        },
+      })
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    const pendingAfter = await fetch(`${srvUrl}/__visual_edit__/api/pending`).then((r) => r.json());
+    expect(pendingAfter?.id).toBe('sess_agent_follow');
+    expect(pendingAfter?.annotations?.[0]?.author).toBe('agent');
+
+    // Resolve session and then verify standalone resolve halo when no active session exists
+    await fetch(`${srvUrl}/__visual_edit__/api/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'resolve',
+        sessionId: 'sess_agent_follow',
+        force: true,
+      }),
+    });
+
+    const standaloneRes = await fetch(`${srvUrl}/__visual_edit__/api/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'resolve',
+        modifiedSelectors: ['#diagram-canvas'],
+        reply: 'Expanded diagram',
+      }),
+    });
+    expect(standaloneRes.status).toBe(200);
+    const standaloneData = await standaloneRes.json();
+    expect(standaloneData.standalone).toBe(true);
+
+    await new Promise((r) => setTimeout(r, 80));
+    const haloMsg = received2.find(
+      (m) =>
+        m.type === 'STATUS_CHANGE' &&
+        (m as { sessionId?: string }).sessionId === 'standalone' &&
+        m.payload?.verificationTargets?.some((t: any) => t.selector === '#diagram-canvas')
+    );
+    expect(haloMsg).toBeDefined();
+    expect(haloMsg?.payload?.standalone).toBe(true);
+
+    // Switching review mode after startup is preserved in injected HTML across reloads
+    const modeSwitchRes = await fetch(`${srvUrl}/__visual_edit__/api/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'setReviewMode', reviewMode: 'batch' }),
+    });
+    expect(modeSwitchRes.status).toBe(200);
+    const reloadedHtml = await fetch(srvUrl).then((r) => r.text());
+    expect(reloadedHtml).toContain('window.__LUX_DEFAULT_REVIEW_MODE__ = "batch"');
+
+    ws.close();
+    ws2.close();
+    await srv.close();
+    fs.rmSync(agentDir, { recursive: true, force: true });
+  });
 });

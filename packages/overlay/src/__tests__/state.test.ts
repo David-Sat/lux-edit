@@ -901,5 +901,65 @@ describe('OverlayStateManager', () => {
         expect.objectContaining({ annotationId: qaId })
       );
     });
+
+    it('prefers window.__LUX_DEFAULT_REVIEW_MODE__ over stale localStorage review mode on startup', () => {
+      localStorage.setItem(STORAGE_KEYS.REVIEW_MODE, 'batch');
+      (window as any).__LUX_DEFAULT_REVIEW_MODE__ = 'live';
+      OverlayStateManager.resetInstance();
+      const liveState = OverlayStateManager.getInstance();
+      expect(liveState.reviewMode).toBe('live');
+      delete (window as any).__LUX_DEFAULT_REVIEW_MODE__;
+    });
+
+    it('preserves in-flight drafts when a standalone verification halo arrives', () => {
+      const target = document.createElement('div');
+      target.id = 'draft-el';
+      target.textContent = 'Old';
+      document.body.appendChild(target);
+
+      state.setActiveElement(target);
+      state.updateElementText('New');
+      state.annotations = [
+        {
+          id: 'ann_user_draft',
+          timestamp: Date.now(),
+          type: 'element',
+          targetSelector: '#draft-el',
+          comment: 'Keep my draft!',
+        },
+      ];
+      state.userPrompt = 'In-progress prompt';
+
+      (state as any).handleServerStatusChange({
+        status: 'implemented',
+        standalone: true,
+        verificationTargets: [
+          { selector: '#node-lux', label: 'Updated', variant: 'applied', timestamp: Date.now() },
+        ],
+        replies: [
+          { id: 'rep_1', timestamp: Date.now(), agentId: 'LUX Guide', message: 'Expanded' },
+        ],
+      });
+
+      expect(state.mutations).toHaveLength(1);
+      expect(state.annotations.map((a) => a.id)).toEqual(['ann_user_draft']);
+      expect(state.userPrompt).toBe('In-progress prompt');
+      expect(state.sessionStatus).toBe('draft');
+      expect(state.verificationTargets.some((t) => t.selector === '#node-lux')).toBe(true);
+    });
+
+    it('closes any open pin thread when activating a tool or targeting a new comment element', () => {
+      const target = document.createElement('div');
+      target.id = 'new-comment-target';
+      document.body.appendChild(target);
+
+      state.openPinThreadId = 'ann_agent_1';
+      state.setTool('comment');
+      expect(state.openPinThreadId).toBeNull();
+
+      state.openPinThreadId = 'ann_agent_2';
+      state.setCommentTarget(target);
+      expect(state.openPinThreadId).toBeNull();
+    });
   });
 });

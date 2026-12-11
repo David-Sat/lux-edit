@@ -286,6 +286,8 @@ export function formatBatchSummary(batch: VisualEditBatch): string {
         lines.push(`  - Selected text: \`"${a.selectedText}"\``);
       } else if (a.type === 'screenshot' || a.screenshot) {
         lines.push(`- **Visual Screenshot Attached** on ${loc}${annPageTag}${idTag}: "${a.comment}"`);
+      } else if (a.author === 'agent') {
+        lines.push(`- **Agent Pin (${a.agentId || 'LUX Agent'})** on ${loc}${annPageTag}${idTag}: "${a.comment}"`);
       } else {
         lines.push(`- **Comment** on ${loc}${annPageTag}${idTag}: "${a.comment}"`);
       }

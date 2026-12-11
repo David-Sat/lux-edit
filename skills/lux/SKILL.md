@@ -5,27 +5,17 @@ description: In-browser visual review, live/batch UI editing, visual screenshot 
 
 # lux — Local Visual Review & UI Editing
 
-> **User-Hosted Apps Only:** For external websites/articles with no local codebase, use `/lux-web`.
+> Local/user-hosted apps only. For external websites with no local codebase, use `/lux-web`.
 
-## Core Rules
-- **Absolute Priority:** When woken by `[LUX VISUAL REVIEW INTERRUPTION]` or pending feedback, handle the visual review first—before any unrelated conversation.
-- **Never Fake-Resolve:** Every review must end in real source edits or proposed variants (never a no-op resolve).
-- **Variant Requests:** If feedback mentions "options", "variants", "choices", "alternatives", or "different designs", call `lux_propose_variants` (2–4 options) instead of making a single guess.
-- **Keep Running Server Alive:** Never kill or restart an active `lux` server (it drops live WebSocket tabs and pinned comments).
+## Principles
+- **Handle browser feedback first** when woken by `[LUX VISUAL REVIEW INTERRUPTION]`.
+- **Don't block unrelated work on Q&A:** Replying to a question on one pin does not prevent applying edits or handling other independent comments in the same turn.
+- **No fake resolves:** Only resolve a review after real source edits, proposed variants, or pin replies.
+- **Keep running servers alive:** Never kill or restart an active `lux` server (it drops live tabs and pins).
 
-## Workflow
-
-### 1. Read Pending Feedback
-Call `lux_get_pending_review({ workspaceDir: "<abs-workspace-root>" })`—it auto-discovers the active server, claims items `in_progress`, and returns `sessionId`, `revisionHash`, and `nextCursor`.
-
-### 2. Apply & Resolve
-- **When variants are requested:** Call `lux_propose_variants` with 2–4 named options and `resolveSessionId: "<sessionId>"` (proposes and resolves atomically).
-- **For direct code edits:** Update the relevant component/style files, optionally verify pixels with `lux_capture_visual`, then call `lux_resolve_review({ sessionId, expectedHash: "<revisionHash>", modifiedSelectors, reply, workspaceDir })` to trigger the Green Verification Halo.
-  - On a stale-hash conflict, re-read `lux_get_pending_review` to pick up newer feedback before resolving.
-
-### 3. Start / Wait Loop (Live & Batch)
-- **If no server is running:** Start `lux <dev-url-or-file> --port 4320` in the background (use another free port if `4320` is busy) and tell the user to open `http://127.0.0.1:<port>` (**C** comments, **R** voice walkthrough, **V** styles, **S** screenshot; **Live** streams automatically, **Batch** waits for Submit Review).
-- **Waiting for follow-up feedback:**
-  - **Claude Code / Codex:** Lifecycle hooks (`PostToolUse` + `Stop`) wake automatically—end your turn. Launching `lux` from a shell command or calling any `lux_*` MCP tool binds this session; if the browser shows no agent listening, call `lux_get_pending_review` once to bind it.
-  - **Antigravity:** If no waiter is running, launch `npx lux-edit hook wait` (`WaitMsBeforeAsync: 500`, `IsDaemon: false`) and end your turn so chat stays interactive.
-  - **Pure-MCP clients:** Call `lux_wait_for_feedback({ afterCursor: <nextCursor>, workspaceDir })`.
+## Starting & Waiting
+- **Start (if none running):** Launch `lux <dev-url-or-file> --port 4320` in the background (pick another free port if busy; pass `--live` for Live Mode) and share `http://127.0.0.1:<port>`.
+- **Wait for follow-ups:**
+  - **Claude Code / Codex:** Lifecycle hooks wake automatically—end your turn. (If the browser shows no agent listening, call `lux_get_pending_review` once to bind the session.)
+  - **Antigravity:** If no waiter is running, launch `npx lux-edit hook wait` (`WaitMsBeforeAsync: 500`, `IsDaemon: false`) and end your turn.
+  - **Pure-MCP clients:** Call `lux_wait_for_feedback({ afterCursor, workspaceDir })`.

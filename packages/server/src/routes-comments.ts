@@ -2,9 +2,12 @@ import { IncomingMessage, ServerResponse } from 'node:http';
 import { ApiRouteContext, readJsonBody, sendJson } from './routes-context.js';
 
 interface CommentsRequestBody {
-  action?: 'reply' | 'followUp' | 'resolve';
+  action?: 'create' | 'reply' | 'followUp' | 'resolve';
   annotationId?: string;
   sessionId?: string;
+  targetSelector?: string;
+  pathname?: string;
+  open?: boolean;
   message?: string;
   agentId?: string;
   messageId?: string;
@@ -28,6 +31,28 @@ export async function handleCommentsRoute(
   try {
     const body = await readJsonBody<CommentsRequestBody>(req);
     const annotationId = typeof body.annotationId === 'string' ? body.annotationId.trim() : '';
+
+    if (body.action === 'create') {
+      const targetSelector = typeof body.targetSelector === 'string' ? body.targetSelector.trim() : '';
+      const message = typeof body.message === 'string' ? body.message.trim() : '';
+      if (!targetSelector || !message) {
+        sendJson(res, { success: false, error: 'targetSelector and non-empty message are required' }, 400);
+        return true;
+      }
+      const result = ctx.eventStore.createAgentComment({
+        targetSelector,
+        message,
+        agentId: body.agentId,
+        pathname: typeof body.pathname === 'string' ? body.pathname : undefined,
+        open: Boolean(body.open),
+      });
+      if (!result.ok) {
+        sendJson(res, { success: false, error: result.error }, 400);
+        return true;
+      }
+      sendJson(res, { success: true, annotation: result.annotation });
+      return true;
+    }
 
     if (body.action === 'resolve') {
       if (!annotationId) {
@@ -71,6 +96,7 @@ export async function handleCommentsRoute(
       message,
       agentId: body.agentId,
       sessionId: body.sessionId,
+      open: Boolean(body.open),
     });
 
     if (!result.ok) {

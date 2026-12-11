@@ -37,6 +37,7 @@ export class WebSocketHub {
   private appId?: string;
   private clients = new Set<WebSocket>();
   private clientSessionMap = new Map<WebSocket, string>();
+  private clientWaiters = new Set<{ resolve: (count: number) => void; timer: NodeJS.Timeout }>();
   private pendingCaptures = new Map<string, PendingCapture>();
   private unsubscribeStore?: () => void;
 
@@ -126,6 +127,8 @@ export class WebSocketHub {
       } catch (err) {
         console.debug('[lux] Failed to send initial WebSocket handshake state:', err);
       }
+
+      this.resolveClientWaiters();
 
       ws.on('message', (data) => {
         try {
@@ -313,6 +316,31 @@ export class WebSocketHub {
     return this.clients.size;
   }
 
+  private resolveClientWaiters(): void {
+    const count = this.clients.size;
+    for (const waiter of Array.from(this.clientWaiters)) {
+      clearTimeout(waiter.timer);
+      this.clientWaiters.delete(waiter);
+      waiter.resolve(count);
+    }
+  }
+
+  public waitForClientConnection(timeoutMs: number): Promise<number> {
+    if (this.clients.size > 0 || timeoutMs <= 0) {
+      return Promise.resolve(this.clients.size);
+    }
+    return new Promise((resolve) => {
+      const entry = {
+        resolve,
+        timer: setTimeout(() => {
+          this.clientWaiters.delete(entry);
+          resolve(this.clients.size);
+        }, timeoutMs),
+      };
+      this.clientWaiters.add(entry);
+    });
+  }
+
   public broadcast(msg: WebSocketMessage): void {
     const payload = JSON.stringify(msg);
     for (const client of this.clients) {
@@ -323,6 +351,7 @@ export class WebSocketHub {
   }
 
   public close(): void {
+    this.resolveClientWaiters();
     if (this.unsubscribeStore) {
       this.unsubscribeStore();
       this.unsubscribeStore = undefined;
