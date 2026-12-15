@@ -194,6 +194,17 @@ describe('VariantSwitcher overflow handling & helpers', () => {
         render(h(VariantSwitcher, {}), mountEl!);
       });
 
+      // Variant sets start collapsed as anchored pins until the user clicks one
+      expect(state.openVariantSetId).toBeNull();
+      expect(mountEl.querySelector('.ve-variant-switcher-bar')).toBeNull();
+      const initialPin = mountEl.querySelector('.ve-variant-pin') as HTMLButtonElement | null;
+      expect(initialPin).not.toBeNull();
+
+      await act(() => {
+        initialPin!.click();
+      });
+      expect(state.openVariantSetId).toBe('vset_long_opts');
+
       const bar = mountEl.querySelector('.ve-variant-switcher-bar') as HTMLElement | null;
       expect(bar).not.toBeNull();
       expect(bar?.style.transform).toBe('');
@@ -248,7 +259,193 @@ describe('VariantSwitcher overflow handling & helpers', () => {
       await act(() => {
         closeBtn!.click();
       });
+      // Closing with the X button collapses the card to an anchored pin without superseding
+      expect(variantSet.status).toBe('decided');
+      expect(state.openVariantSetId).toBeNull();
+      expect(mountEl.querySelector('.ve-variant-switcher-bar')).toBeNull();
+
+      const reopenPin = mountEl.querySelector('.ve-variant-pin') as HTMLButtonElement | null;
+      expect(reopenPin).not.toBeNull();
+      expect(reopenPin!.classList.contains('ve-variant-pin--decided')).toBe(true);
+      expect(reopenPin!.textContent).toContain('Applied');
+
+      await act(() => {
+        reopenPin!.click();
+      });
+      expect(state.openVariantSetId).toBe('vset_long_opts');
+      expect(mountEl.querySelector('.ve-variant-switcher-bar')).not.toBeNull();
+      expect(mountEl.querySelector('.ve-variant-decided-name')?.textContent).toBe(
+        'Option B - Ultra-Minimal Hairline Ghost Button Treatment'
+      );
+    });
+
+    it('dismisses pending options permanently via .ve-variant-dismiss-btn and restores original styles', async () => {
+      const targetBtn = document.createElement('button');
+      targetBtn.id = 'hero-dismiss';
+      targetBtn.textContent = 'Dismiss Test';
+      mockRect(targetBtn, { left: 100, top: 260, width: 140, height: 40 });
+      document.body.appendChild(targetBtn);
+
+      const variantSet: ElementVariantSet = {
+        id: 'vset_dismiss_test',
+        targetSelector: '#hero-dismiss',
+        label: 'Hero Dismiss Test',
+        createdAt: Date.now(),
+        status: 'pending',
+        variants: [
+          {
+            id: 'vd1',
+            name: 'Blue Fill',
+            rationale: 'Accent blue background',
+            styles: { backgroundColor: 'rgb(2, 132, 199)' },
+          },
+        ],
+      };
+
+      state.variantSets = [variantSet];
+      state.openVariantSet('vset_dismiss_test');
+      mountEl = document.createElement('div');
+      document.body.appendChild(mountEl);
+
+      await act(() => {
+        render(h(VariantSwitcher, {}), mountEl!);
+      });
+
+      const dismissBtn = mountEl.querySelector('.ve-variant-dismiss-btn') as HTMLButtonElement | null;
+      expect(dismissBtn).not.toBeNull();
+
+      await act(() => {
+        dismissBtn!.click();
+      });
+
       expect(variantSet.status).toBe('superseded');
+      expect(mountEl.querySelector('.ve-variant-switcher-bar')).toBeNull();
+      expect(mountEl.querySelector('.ve-variant-pin')).toBeNull();
+    });
+
+    it('keeps only one variant card open across multiple sets and switches via anchored pins', async () => {
+      const targetA = document.createElement('div');
+      targetA.id = 'target-a';
+      mockRect(targetA, { left: 120, top: 200, width: 180, height: 50 });
+      const targetB = document.createElement('div');
+      targetB.id = 'target-b';
+      mockRect(targetB, { left: 120, top: 420, width: 180, height: 50 });
+      document.body.append(targetA, targetB);
+
+      const setA: ElementVariantSet = {
+        id: 'vset_a',
+        targetSelector: '#target-a',
+        label: 'Card A',
+        createdAt: Date.now() - 2000,
+        status: 'pending',
+        variants: [
+          { id: 'va1', name: 'Soft Shadow', rationale: 'Subtle depth', styles: { opacity: '0.9' } },
+          { id: 'va2', name: 'Sharp Border', rationale: 'Crisp frame', styles: { border: '1px solid #fff' } },
+        ],
+      };
+      const setB: ElementVariantSet = {
+        id: 'vset_b',
+        targetSelector: '#target-b',
+        label: 'Card B',
+        createdAt: Date.now() - 1000,
+        status: 'pending',
+        variants: [
+          { id: 'vb1', name: 'Compact', rationale: 'Less padding', styles: { padding: '8px' } },
+        ],
+      };
+
+      state.variantSets = [setA, setB];
+      mountEl = document.createElement('div');
+      document.body.appendChild(mountEl);
+
+      await act(() => {
+        render(h(VariantSwitcher, {}), mountEl!);
+      });
+
+      // Initially all sets start collapsed as pins
+      expect(state.openVariantSetId).toBeNull();
+      expect(mountEl.querySelectorAll('.ve-variant-switcher-bar')).toHaveLength(0);
+      const initialPins = mountEl.querySelectorAll('.ve-variant-pin');
+      expect(initialPins).toHaveLength(2);
+      expect(initialPins[0].textContent).toContain('2 options');
+      expect(initialPins[1].textContent).toContain('1 option');
+
+      // Clicking pin for A opens Card A while B stays a pin
+      await act(() => {
+        (initialPins[0] as HTMLButtonElement).click();
+      });
+      expect(state.openVariantSetId).toBe('vset_a');
+      expect(mountEl.querySelectorAll('.ve-variant-switcher-bar')).toHaveLength(1);
+      expect(mountEl.querySelectorAll('.ve-variant-pin')).toHaveLength(1);
+      expect(mountEl.querySelector('.ve-variant-title')?.textContent).toBe('Card A');
+      expect(mountEl.querySelector('.ve-variant-pin')?.textContent).toContain('1 option');
+
+      // Clicking pin for B switches the open card from A to B
+      await act(() => {
+        (mountEl!.querySelector('.ve-variant-pin') as HTMLButtonElement).click();
+      });
+      expect(state.openVariantSetId).toBe('vset_b');
+      expect(mountEl.querySelectorAll('.ve-variant-switcher-bar')).toHaveLength(1);
+      expect(mountEl.querySelector('.ve-variant-title')?.textContent).toBe('Card B');
+      const pinForA = mountEl.querySelector('.ve-variant-pin') as HTMLButtonElement | null;
+      expect(pinForA?.textContent).toContain('2 options');
+
+      // Closing B collapses both sets down to pins
+      await act(() => {
+        (mountEl!.querySelector('.ve-variant-close-btn') as HTMLButtonElement).click();
+      });
+      expect(state.openVariantSetId).toBeNull();
+      expect(mountEl.querySelectorAll('.ve-variant-switcher-bar')).toHaveLength(0);
+      expect(mountEl.querySelectorAll('.ve-variant-pin')).toHaveLength(2);
+    });
+
+    it('reveals bounds and tooltip when hovering a collapsed variant pin', async () => {
+      const target = document.createElement('button');
+      target.id = 'hover-pin-target';
+      mockRect(target, { left: 160, top: 240, width: 150, height: 40 });
+      document.body.appendChild(target);
+
+      const variantSet: ElementVariantSet = {
+        id: 'vset_hover_pin',
+        targetSelector: '#hover-pin-target',
+        label: 'CTA Treatment',
+        createdAt: Date.now(),
+        status: 'pending',
+        variants: [
+          { id: 'vh1', name: 'Glow Pill', rationale: 'Highlights CTA', styles: { borderRadius: '9999px' } },
+        ],
+      };
+
+      state.variantSets = [variantSet];
+
+      mountEl = document.createElement('div');
+      document.body.appendChild(mountEl);
+
+      await act(() => {
+        render(h(VariantSwitcher, {}), mountEl!);
+      });
+
+      expect(mountEl.querySelector('.ve-variant-bounds')).toBeNull();
+      expect(mountEl.querySelector('.ve-variant-pin-tooltip')).toBeNull();
+
+      const pin = mountEl.querySelector('.ve-variant-pin') as HTMLButtonElement | null;
+      expect(pin).not.toBeNull();
+
+      await act(() => {
+        pin!.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+      });
+
+      expect(mountEl.querySelector('.ve-variant-bounds')).not.toBeNull();
+      const tooltip = mountEl.querySelector('.ve-variant-pin-tooltip') as HTMLElement | null;
+      expect(tooltip).not.toBeNull();
+      expect(tooltip!.textContent).toContain('CTA Treatment');
+
+      await act(() => {
+        pin!.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+      });
+
+      expect(mountEl.querySelector('.ve-variant-bounds')).toBeNull();
+      expect(mountEl.querySelector('.ve-variant-pin-tooltip')).toBeNull();
     });
 
     it('includes multi-line wrap, line-clamp, and flex shrink safeguards in OVERLAY_STYLES', () => {

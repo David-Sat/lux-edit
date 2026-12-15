@@ -115,6 +115,11 @@ export const LIQUID_GLASS_SVG_CSS = `
   -webkit-backdrop-filter: url(#lux-glass-pin);
 }
 
+.ve-root.ve-glass-svg .ve-variant-pin > .ve-glass-surface {
+  backdrop-filter: url(#lux-glass-variant-pin);
+  -webkit-backdrop-filter: url(#lux-glass-variant-pin);
+}
+
 .ve-root.ve-glass-svg .ve-voice-pin > .ve-glass-surface {
   backdrop-filter: url(#lux-glass-voice-pin);
   -webkit-backdrop-filter: url(#lux-glass-voice-pin);
@@ -143,6 +148,7 @@ export const LIQUID_GLASS_SVG_CSS = `
 
 .ve-root.ve-glass-svg.ve-glass-refract-panels .ve-pin-tooltip > .ve-glass-surface,
 .ve-root.ve-glass-svg.ve-glass-refract-panels .ve-voice-pin-tooltip > .ve-glass-surface,
+.ve-root.ve-glass-svg.ve-glass-refract-panels .ve-variant-pin-tooltip > .ve-glass-surface,
 .ve-root.ve-glass-svg.ve-glass-refract-panels .ve-update-popover > .ve-glass-surface {
   backdrop-filter: url(#lux-glass-tooltip);
   -webkit-backdrop-filter: url(#lux-glass-tooltip);
@@ -164,6 +170,7 @@ export const LIQUID_GLASS_SVG_CSS = `
 .ve-root.ve-glass-svg.ve-glass-refract-panels.ve-glass-clear .ve-variant-switcher-bar > .ve-glass-surface,
 .ve-root.ve-glass-svg.ve-glass-refract-panels.ve-glass-clear .ve-pin-tooltip > .ve-glass-surface,
 .ve-root.ve-glass-svg.ve-glass-refract-panels.ve-glass-clear .ve-voice-pin-tooltip > .ve-glass-surface,
+.ve-root.ve-glass-svg.ve-glass-refract-panels.ve-glass-clear .ve-variant-pin-tooltip > .ve-glass-surface,
 .ve-root.ve-glass-svg.ve-glass-refract-panels.ve-glass-clear .ve-update-popover > .ve-glass-surface {
   background:
     linear-gradient(
@@ -212,6 +219,7 @@ export const LIQUID_GLASS_SVG_CSS = `
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-thread-icon-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-thread-send-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-variant-delete-btn,
+.ve-root.ve-glass-liquid.ve-glass-svg .ve-variant-dismiss-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-variant-close-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-voice-cancel-btn,
 .ve-root.ve-glass-liquid.ve-glass-svg .ve-composer-screenshot-detach,
@@ -236,8 +244,10 @@ export const LIQUID_GLASS_SVG_CSS = `
   .ve-root.ve-glass-liquid .ve-voice-pin,
   .ve-root.ve-glass-liquid .ve-voice-pin.ve-dragging,
   .ve-root.ve-glass-liquid .ve-voice-pin.ve-snapping,
+  .ve-root.ve-glass-liquid .ve-variant-pin,
   .ve-root.ve-glass-liquid .ve-pin-tooltip,
   .ve-root.ve-glass-liquid .ve-voice-pin-tooltip,
+  .ve-root.ve-glass-liquid .ve-variant-pin-tooltip,
   .ve-root.ve-glass-liquid .ve-update-popover,
   .ve-root.ve-glass-liquid .ve-dock-item,
   .ve-root.ve-glass-liquid .ve-dock-item.ve-active,

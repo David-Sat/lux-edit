@@ -385,7 +385,7 @@ describe('Route-aware Pins & Navigation', () => {
       render(h(VoicePins, {}), mount);
       const mixedPinsOnAbout = mount.querySelectorAll('.ve-voice-pin');
       expect(mixedPinsOnAbout.length).toBe(1);
-      expect(mixedPinsOnAbout[0].textContent).toContain('Target 2');
+      expect(mixedPinsOnAbout[0].textContent).toContain('T2');
 
       render(null, mount);
     });

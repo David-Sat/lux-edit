@@ -350,9 +350,11 @@ export function AnnotationCard({
 
 export function VariantProposalCard({
   variantSet: set,
+  onPreview,
   onDismiss,
 }: {
   variantSet: ElementVariantSet;
+  onPreview?: (id: string) => void;
   onDismiss: (id: string) => void;
 }) {
   const proposalTarget = set.label || set.targetSelector;
@@ -376,7 +378,10 @@ export function VariantProposalCard({
         <button
           type="button"
           class="ve-card-pill-btn ve-card-pill-btn--accent"
-          onClick={() => scrollToSelector(set.targetSelector)}
+          onClick={() => {
+            onPreview?.(set.id);
+            scrollToSelector(set.targetSelector);
+          }}
           aria-label={`Preview options on page for ${proposalTarget}`}
           title="Scroll to element to preview and pick options"
         >

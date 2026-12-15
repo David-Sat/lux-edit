@@ -174,7 +174,8 @@ export const LIQUID_GLASS_COMPONENTS_CSS = `
 .ve-root.ve-glass-liquid .ve-tab-btn[data-ve-pulse='true']::after,
 .ve-root.ve-glass-liquid .ve-mode-pill[data-ve-pulse='true']::after,
 .ve-root.ve-glass-liquid .ve-pin[data-ve-pulse='true']::after,
-.ve-root.ve-glass-liquid .ve-voice-pin[data-ve-pulse='true']::after {
+.ve-root.ve-glass-liquid .ve-voice-pin[data-ve-pulse='true']::after,
+.ve-root.ve-glass-liquid .ve-variant-pin[data-ve-pulse='true']::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -646,6 +647,8 @@ export const LIQUID_GLASS_COMPONENTS_CSS = `
   color: #ffffff;
   font-size: 11px;
   font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
   touch-action: none;
   user-select: none;
@@ -656,6 +659,10 @@ export const LIQUID_GLASS_COMPONENTS_CSS = `
     0 4px 14px rgba(220, 38, 38, 0.36);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   transition: transform 0.18s var(--ve-ease-liquid), box-shadow 0.18s ease;
+}
+
+.ve-root.ve-glass-liquid .ve-voice-pin > svg {
+  flex-shrink: 0;
 }
 
 .ve-root.ve-glass-liquid .ve-voice-pin.ve-hovered {
@@ -732,6 +739,121 @@ export const LIQUID_GLASS_COMPONENTS_CSS = `
   -webkit-backdrop-filter: blur(5px) saturate(190%);
 }
 
+/* Variant Switcher Collapsed Pins — Borderless Magnifying-Glass Liquid Droplet Pills */
+.ve-root.ve-glass-liquid .ve-variant-pin {
+  background: transparent;
+  border: none;
+  overflow: visible;
+  box-shadow:
+    0 4px 12px -2px rgba(79, 70, 229, 0.36),
+    0 1px 4px rgba(15, 23, 42, 0.22);
+  text-shadow:
+    0 1px 2.5px rgba(15, 18, 58, 0.88),
+    0 0 5px rgba(49, 46, 129, 0.65);
+  transition: transform var(--ve-transition-smooth), box-shadow var(--ve-transition-fast), background var(--ve-transition-fast);
+}
+
+.ve-root.ve-glass-liquid .ve-variant-pin > .ve-glass-bevel {
+  display: none;
+}
+
+.ve-root.ve-glass-liquid .ve-variant-pin::before {
+  content: '';
+  position: absolute;
+  inset: 3px 8px auto 8px;
+  block-size: 34%;
+  border-radius: 9999px;
+  background: radial-gradient(
+    ellipse at 44% 22%,
+    rgba(255, 255, 255, calc(0.56 * var(--ve-lg-spec, 0.78))) 0%,
+    rgba(255, 255, 255, calc(0.14 * var(--ve-lg-spec, 0.78))) 46%,
+    transparent 72%
+  );
+  pointer-events: none;
+  z-index: 3;
+}
+
+.ve-root.ve-glass-liquid .ve-variant-pin > svg {
+  filter: drop-shadow(0 1px 2px rgba(7, 24, 48, 0.6));
+}
+
+.ve-root.ve-glass-liquid .ve-variant-pin.ve-hovered,
+.ve-root.ve-glass-liquid .ve-variant-pin:hover {
+  transform: translate(0, -50%) scale(1.07);
+  box-shadow:
+    0 6px 16px -2px rgba(79, 70, 229, 0.46),
+    0 2px 6px rgba(15, 23, 42, 0.28);
+}
+
+.ve-root.ve-glass-liquid .ve-variant-pin.ve-variant-pin--align-right.ve-hovered,
+.ve-root.ve-glass-liquid .ve-variant-pin.ve-variant-pin--align-right:hover {
+  transform: translate(-100%, -50%) scale(1.07);
+}
+
+.ve-root.ve-glass-liquid .ve-variant-pin:active {
+  transform: translate(0, -50%) scale(0.95);
+}
+
+.ve-root.ve-glass-liquid .ve-variant-pin.ve-variant-pin--align-right:active {
+  transform: translate(-100%, -50%) scale(0.95);
+}
+
+.ve-root.ve-glass-liquid .ve-variant-pin:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+  box-shadow:
+    0 0 0 2px rgba(99, 102, 241, 0.9),
+    0 0 18px rgba(129, 140, 248, 0.65);
+}
+
+.ve-root.ve-glass-liquid .ve-variant-pin > .ve-glass-surface {
+  background: linear-gradient(
+    180deg,
+    rgba(56, 189, 248, 0.36) 0%,
+    rgba(99, 102, 241, 0.48) 100%
+  );
+  backdrop-filter: blur(1.5px) saturate(190%) contrast(106%);
+  -webkit-backdrop-filter: blur(1.5px) saturate(190%) contrast(106%);
+}
+
+.ve-root.ve-glass-liquid .ve-variant-pin--decided {
+  box-shadow:
+    0 4px 12px -2px rgba(5, 150, 105, 0.36),
+    0 1px 4px rgba(15, 23, 42, 0.22);
+  text-shadow:
+    0 1px 2.5px rgba(4, 34, 24, 0.88),
+    0 0 5px rgba(6, 78, 59, 0.65);
+}
+
+.ve-root.ve-glass-liquid .ve-variant-pin--decided.ve-hovered,
+.ve-root.ve-glass-liquid .ve-variant-pin--decided:hover {
+  box-shadow:
+    0 6px 16px -2px rgba(5, 150, 105, 0.46),
+    0 2px 6px rgba(15, 23, 42, 0.28);
+}
+
+.ve-root.ve-glass-liquid .ve-variant-pin--decided > .ve-glass-surface {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 185, 129, 0.38) 0%,
+    rgba(5, 150, 105, 0.5) 100%
+  );
+}
+
+.ve-root.ve-glass-liquid .ve-variant-pin-tooltip {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: var(--ve-glass-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.ve-root.ve-glass-liquid .ve-variant-pin-tooltip > .ve-glass-surface {
+  background: var(--ve-glass-bg);
+  backdrop-filter: blur(5px) saturate(190%);
+  -webkit-backdrop-filter: blur(5px) saturate(190%);
+}
+
 /* Verification Halo Badge — Translucent Emerald Liquid Pill */
 .ve-root.ve-glass-liquid .ve-verification-halo-badge {
   background: linear-gradient(
@@ -773,6 +895,7 @@ export const LIQUID_GLASS_COMPONENTS_CSS = `
 .ve-root.ve-glass-liquid .ve-mode-pill:not(.ve-active),
 .ve-root.ve-glass-liquid .ve-close-btn,
 .ve-root.ve-glass-liquid .ve-shortcuts-btn,
+.ve-root.ve-glass-liquid .ve-variant-dismiss-btn,
 .ve-root.ve-glass-liquid .ve-variant-close-btn,
 .ve-root.ve-glass-liquid .ve-voice-cancel-btn,
 .ve-root.ve-glass-liquid .ve-composer-screenshot-detach {
@@ -890,6 +1013,7 @@ export const LIQUID_GLASS_COMPONENTS_CSS = `
 .ve-root.ve-glass-liquid .ve-pin-tooltip-resolve-btn,
 .ve-root.ve-glass-liquid .ve-thread-icon-btn,
 .ve-root.ve-glass-liquid .ve-variant-delete-btn,
+.ve-root.ve-glass-liquid .ve-variant-dismiss-btn,
 .ve-root.ve-glass-liquid .ve-variant-close-btn,
 .ve-root.ve-glass-liquid .ve-voice-cancel-btn,
 .ve-root.ve-glass-liquid .ve-composer-screenshot-detach {

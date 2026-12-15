@@ -638,6 +638,7 @@ export const WORKBENCH_PRESETS: WorkbenchPreset[] = [
           ],
         },
       ];
+      state.openVariantSet('vset_wb_long_options');
       state.notify();
     },
   },
@@ -812,7 +813,9 @@ export const WORKBENCH_PRESETS: WorkbenchPreset[] = [
     apply: (state) => {
       state.resetForWorkbench();
       state.isDockMenuOpen = true;
-      state.variantSets = makeSampleVariantSets();
+      const sets = makeSampleVariantSets();
+      state.variantSets = sets;
+      state.openVariantSet(sets[0].id);
       state.notify();
     },
   },
@@ -874,6 +877,7 @@ export const WORKBENCH_PRESETS: WorkbenchPreset[] = [
           ],
         },
       ];
+      state.openVariantSet('vset_wb_long_options');
       state.notify();
     },
   },
@@ -902,6 +906,78 @@ export const WORKBENCH_PRESETS: WorkbenchPreset[] = [
       state.variantSets = sets;
       state.variantDecisions = [decision];
       state.previewVariant(sets[0].id, 'var_indigo');
+      state.openVariantSet(sets[0].id);
+      state.notify();
+    },
+  },
+  {
+    id: 'variant-switcher-multi-pins',
+    group: 'Variants & Verification',
+    title: 'Variant Switcher (Multiple Sets & Pins)',
+    description:
+      'Multiple variant sets on one page starting collapsed as pins on #wb-pricing-card, #wb-primary-cta, and #wb-hero-title.',
+    apply: (state) => {
+      state.resetForWorkbench();
+      state.isDockMenuOpen = true;
+      const pricingSet = makeSampleVariantSets()[0];
+      const ctaSet: ElementVariantSet = {
+        id: 'vset_wb_cta',
+        targetSelector: '#wb-primary-cta',
+        label: 'Primary CTA Button Treatment',
+        createdAt: Date.now() - 20_000,
+        status: 'pending',
+        variants: [
+          {
+            id: 'var_cta_pill',
+            name: 'Full Pill',
+            rationale: 'Softens button silhouette with rounded pill geometry.',
+            styles: { borderRadius: '9999px', padding: '12px 26px' },
+          },
+          {
+            id: 'var_cta_glow',
+            name: 'Cyan Rim',
+            rationale: 'Adds crisp edge glow for stronger hero contrast.',
+            styles: { boxShadow: '0 0 24px rgba(56, 189, 248, 0.55)' },
+          },
+        ],
+      };
+      const decidedHeroVar = {
+        id: 'var_hero_tight',
+        name: 'Tighter Tracking',
+        rationale: 'Improves display headline punchiness.',
+        styles: { letterSpacing: '-0.03em' },
+      };
+      const heroSet: ElementVariantSet = {
+        id: 'vset_wb_hero_title',
+        targetSelector: '#wb-hero-title',
+        label: 'Hero Headline Typography',
+        createdAt: Date.now() - 10_000,
+        status: 'decided',
+        selectedVariantId: decidedHeroVar.id,
+        variants: [
+          decidedHeroVar,
+          {
+            id: 'var_hero_soft',
+            name: 'Editorial Lighter Weight',
+            rationale: 'Lighter display weight to pair with badge.',
+            styles: { fontWeight: '500' },
+          },
+        ],
+      };
+      const heroDecision: VariantDecision = {
+        id: 'vdec_wb_hero',
+        setId: heroSet.id,
+        targetSelector: heroSet.targetSelector,
+        label: heroSet.label,
+        selectedVariantId: decidedHeroVar.id,
+        variantName: decidedHeroVar.name,
+        rationale: decidedHeroVar.rationale,
+        variant: decidedHeroVar,
+        timestamp: Date.now() - 8_000,
+      };
+      state.variantSets = [pricingSet, ctaSet, heroSet];
+      state.variantDecisions = [heroDecision];
+      state.previewVariant(heroSet.id, decidedHeroVar.id);
       state.notify();
     },
   },

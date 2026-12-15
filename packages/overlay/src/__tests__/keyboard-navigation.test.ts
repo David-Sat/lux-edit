@@ -541,6 +541,7 @@ describe('Keyboard Navigation, ARIA, Focus Rings & Custom Hotkeys', () => {
 
     await act(async () => {
       state.variantSets = [vset];
+      state.openVariantSet(vset.id);
       state.setTool('comment');
       state.setCommentTarget(targetPara);
       await flushRender();

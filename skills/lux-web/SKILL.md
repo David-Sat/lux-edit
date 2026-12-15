@@ -9,7 +9,7 @@ description: In-browser visual inspection, teardown, discussion, and explanation
 
 ## Setup & Flow
 - **Proxy target URL:** If not already running (pick a free port like `4330` if `4320` is busy—never kill another active `lux` server), run `lux <external-url> --port <port>` and share `http://127.0.0.1:<port>`.
-- **Respond without local edits:** Answer or annotate pins (`lux_reply_to_comment` / `lux_add_comment`), preview live CSS options (`lux_propose_variants`), or record a summary (`lux_resolve_review`).
+- **Respond without local edits:** Answer or annotate pins (`lux_reply_to_comment` / `lux_add_comment` — keep messages brief and scannable), preview live CSS options (`lux_propose_variants`), or record a summary (`lux_resolve_review`).
 - **Wait for follow-ups:**
   - **Claude Code / Codex:** Lifecycle hooks wake automatically—end your turn.
   - **Antigravity:** Launch `npx lux-edit hook wait` (`WaitMsBeforeAsync: 500`, `IsDaemon: false`) and end your turn.

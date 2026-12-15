@@ -13,6 +13,7 @@ description: In-browser visual review, live/batch UI editing, visual screenshot 
 
 ## Principles
 - **Handle browser feedback first** when woken by \`[LUX VISUAL REVIEW INTERRUPTION]\`.
+- **Keep pin replies brief:** Comments and replies appear in compact browser popovers—keep them short and scannable (1–3 sentences unless detail is requested).
 - **Don't block unrelated work on Q&A:** Replying to a question on one pin does not prevent applying edits or handling other independent comments in the same turn.
 - **No fake resolves:** Only resolve a review after real source edits, proposed variants, or pin replies.
 - **Keep running servers alive:** Never kill or restart an active \`lux\` server (it drops live tabs and pins).
@@ -36,7 +37,7 @@ description: In-browser visual inspection, teardown, discussion, and explanation
 
 ## Setup & Flow
 - **Proxy target URL:** If not already running (pick a free port like \`4330\` if \`4320\` is busy—never kill another active \`lux\` server), run \`lux <external-url> --port <port>\` and share \`http://127.0.0.1:<port>\`.
-- **Respond without local edits:** Answer or annotate pins (\`lux_reply_to_comment\` / \`lux_add_comment\`), preview live CSS options (\`lux_propose_variants\`), or record a summary (\`lux_resolve_review\`).
+- **Respond without local edits:** Answer or annotate pins (\`lux_reply_to_comment\` / \`lux_add_comment\` — keep messages brief and scannable), preview live CSS options (\`lux_propose_variants\`), or record a summary (\`lux_resolve_review\`).
 - **Wait for follow-ups:**
   - **Claude Code / Codex:** Lifecycle hooks wake automatically—end your turn.
   - **Antigravity:** Launch \`npx lux-edit hook wait\` (\`WaitMsBeforeAsync: 500\`, \`IsDaemon: false\`) and end your turn.
