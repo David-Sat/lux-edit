@@ -701,6 +701,7 @@ describe('liquid-glass performance optimizations', () => {
       { suffix: '.ve-launcher-btn > .ve-glass-surface', filterId: 'lux-glass-launcher' },
       { suffix: '.ve-dock-menu > .ve-glass-surface', filterId: 'lux-glass-dock' },
       { suffix: '.ve-pin > .ve-glass-surface', filterId: 'lux-glass-pin' },
+      { suffix: '.ve-variant-pin > .ve-glass-surface', filterId: 'lux-glass-variant-pin' },
       { suffix: '.ve-voice-pin > .ve-glass-surface', filterId: 'lux-glass-voice-pin' },
       { suffix: '.ve-drawer > .ve-glass-surface', filterId: 'lux-glass-drawer' },
       { suffix: '.ve-toolbar > .ve-glass-surface', filterId: 'lux-glass-toolbar' },
@@ -708,6 +709,7 @@ describe('liquid-glass performance optimizations', () => {
       { suffix: '.ve-variant-switcher-bar > .ve-glass-surface', filterId: 'lux-glass-switcher' },
       { suffix: '.ve-pin-tooltip > .ve-glass-surface', filterId: 'lux-glass-tooltip' },
       { suffix: '.ve-voice-pin-tooltip > .ve-glass-surface', filterId: 'lux-glass-tooltip' },
+      { suffix: '.ve-variant-pin-tooltip > .ve-glass-surface', filterId: 'lux-glass-tooltip' },
       { suffix: '.ve-update-popover > .ve-glass-surface', filterId: 'lux-glass-tooltip' },
       ...[
         '.ve-thread-msg--floating > .ve-glass-surface',
@@ -752,6 +754,7 @@ describe('liquid-glass performance optimizations', () => {
         '.ve-thread-icon-btn',
         '.ve-thread-send-btn',
         '.ve-variant-delete-btn',
+        '.ve-variant-dismiss-btn',
         '.ve-variant-close-btn',
         '.ve-voice-cancel-btn',
         '.ve-composer-screenshot-detach',

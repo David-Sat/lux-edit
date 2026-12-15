@@ -542,7 +542,7 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
     reply: z
       .string()
       .optional()
-      .describe('Optional closing message or summary of applied code changes to record in the session'),
+      .describe('Optional brief closing summary of applied changes to record in the session'),
     expectedHash: z
       .string()
       .optional()
@@ -671,7 +671,7 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
       message: z
         .string()
         .min(1)
-        .describe('Markdown message to display on the pin'),
+        .describe('Concise markdown message (1–3 short sentences) to display on the pin'),
       open: z
         .boolean()
         .optional()
@@ -771,7 +771,7 @@ export function registerReviewTools(server: McpServer, bridge: LuxServerBridge, 
       message: z
         .string()
         .min(1)
-        .describe('Your answer or follow-up reply to attach to the comment pin'),
+        .describe('Concise answer or follow-up reply (1–3 short sentences) to attach to the comment pin'),
       open: z
         .boolean()
         .optional()

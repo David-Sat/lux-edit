@@ -925,6 +925,7 @@ export const DRAWER_CSS = `
 
 .ve-variant-switcher-bar {
   position: fixed;
+  z-index: 3;
   pointer-events: auto;
   border: 1px solid transparent;
   border-radius: 18px;
@@ -989,6 +990,7 @@ export const DRAWER_CSS = `
   flex-shrink: 0;
 }
 
+.ve-variant-dismiss-btn,
 .ve-variant-close-btn {
   inline-size: 24px;
   block-size: 24px;
@@ -1004,9 +1006,78 @@ export const DRAWER_CSS = `
   transition: color 0.15s ease, background 0.15s ease;
 }
 
+.ve-variant-dismiss-btn:hover,
 .ve-variant-close-btn:hover {
   color: #ffffff;
   background: rgba(255, 255, 255, 0.16);
+}
+
+.ve-variant-pin {
+  position: absolute;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  block-size: 30px;
+  padding: 0 11px 0 9px;
+  box-sizing: border-box;
+  border-radius: 9999px;
+  border: 1px solid rgba(165, 180, 252, 0.45);
+  background: rgba(49, 46, 129, 0.92);
+  color: #ffffff;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  transform: translate(0, -50%);
+  z-index: 2;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.ve-variant-pin--align-right {
+  transform: translate(-100%, -50%);
+}
+
+.ve-variant-pin--decided {
+  border-color: rgba(110, 231, 183, 0.5);
+  background: rgba(6, 95, 70, 0.92);
+}
+
+.ve-variant-pin-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.85);
+  flex-shrink: 0;
+}
+
+.ve-variant-pin-tooltip {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%) translateY(-6px);
+  border-radius: 10px;
+  padding: 5px 10px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  max-width: 320px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.ve-variant-pin-tooltip > span:not(.ve-glass-surface):not(.ve-glass-bevel) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ve-variant-decided-row {

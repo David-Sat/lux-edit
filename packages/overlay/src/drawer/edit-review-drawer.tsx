@@ -304,6 +304,7 @@ export function EditReviewDrawer() {
                   <VariantProposalCard
                     key={set.id}
                     variantSet={set}
+                    onPreview={(id) => state.openVariantSet(id)}
                     onDismiss={(id) => state.dismissVariantSet(id)}
                   />
                 ))}

@@ -283,10 +283,37 @@ const GLASS_FILTER_SPECS: GlassFilterSpec[] = [
     }),
   },
   {
+    id: 'lux-glass-variant-pin',
+    isNeeded: (ctx) => ctx.isSurfaceActive('switcher', 1),
+    stretchToBounds: true,
+    buildRequest: (ctx) => ({
+      width: 96,
+      height: 30,
+      radius: 15,
+      shapeProfile: 'lens',
+      includeSpecular: false,
+      includeCaustic: false,
+      tuning: {
+        ...ctx.mapTuning,
+        ior: Math.max(1.55, ctx.tuning.ior + 0.05),
+        thickness: Math.max(52, ctx.tuning.thickness),
+      },
+      exact: true,
+    }),
+    buildFilterOptions: (ctx) => ({
+      blurOverridePx: Math.min(1.15, ctx.tuning.heroBlurPx * 0.32),
+      scaleMultiplier: 1.95,
+      specularOpacityMultiplier: 0,
+      disableCausticRim: true,
+      disableDispersion: true,
+    }),
+  },
+  {
     id: 'lux-glass-voice-pin',
     isNeeded: (ctx) => ctx.isSurfaceActive('voicePins', 1),
+    stretchToBounds: true,
     buildRequest: (ctx) => ({
-      width: 82,
+      width: 48,
       height: 24,
       radius: 12,
       tuning: {
@@ -368,6 +395,7 @@ const GLASS_FILTER_SPECS: GlassFilterSpec[] = [
       ctx.tuning.refractPanels &&
       (ctx.isSurfaceActive('pins', 2) ||
         ctx.isSurfaceActive('voicePins', 2) ||
+        ctx.isSurfaceActive('switcher', 2) ||
         ctx.isSurfaceActive('updateNotice', 2)),
     stretchToBounds: true,
     buildRequest: (ctx) => ({

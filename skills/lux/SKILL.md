@@ -9,6 +9,7 @@ description: In-browser visual review, live/batch UI editing, visual screenshot 
 
 ## Principles
 - **Handle browser feedback first** when woken by `[LUX VISUAL REVIEW INTERRUPTION]`.
+- **Keep pin replies brief:** Comments and replies appear in compact browser popovers—keep them short and scannable (1–3 sentences unless detail is requested).
 - **Don't block unrelated work on Q&A:** Replying to a question on one pin does not prevent applying edits or handling other independent comments in the same turn.
 - **No fake resolves:** Only resolve a review after real source edits, proposed variants, or pin replies.
 - **Keep running servers alive:** Never kill or restart an active `lux` server (it drops live tabs and pins).

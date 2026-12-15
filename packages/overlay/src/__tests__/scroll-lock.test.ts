@@ -293,6 +293,7 @@ describe('Scroll-Locked SelectionBox, VerificationHalo & VariantSwitcher Bounds'
     };
 
     state.variantSets = [vset];
+    state.openVariantSet(vset.id);
     mountEl = document.createElement('div');
     document.body.appendChild(mountEl);
 

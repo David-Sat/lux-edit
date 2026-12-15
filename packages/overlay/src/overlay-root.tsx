@@ -285,6 +285,10 @@ export function OverlayRoot({ shadowRoot }: { shadowRoot: ShadowRoot }) {
           state.closeThreadPanel();
           return;
         }
+        if (state.openVariantSetId) {
+          state.closeVariantSet();
+          return;
+        }
         if (state.activeElement) {
           state.setActiveElement(null);
           return;
@@ -390,6 +394,8 @@ export function OverlayRoot({ shadowRoot }: { shadowRoot: ShadowRoot }) {
           state.setDrawerOpen(false);
         } else if (state.isThreadPanelOpen) {
           state.closeThreadPanel();
+        } else if (state.openVariantSetId) {
+          state.closeVariantSet();
         } else if (state.activeElement) {
           state.setActiveElement(null);
         }

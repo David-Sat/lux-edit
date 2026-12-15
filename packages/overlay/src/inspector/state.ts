@@ -129,7 +129,15 @@ export class OverlayStateManager {
     seenCursor: 0,
     latestCursor: 0,
   };
-  public variantSets: ElementVariantSet[] = [];
+  private _variantSets: ElementVariantSet[] = [];
+  public get variantSets(): ElementVariantSet[] {
+    return this._variantSets;
+  }
+  public set variantSets(next: ElementVariantSet[]) {
+    this._variantSets = next;
+    this.reconcileVariantOpenState();
+  }
+  public openVariantSetId: string | null = null;
   public variantDecisions: VariantDecision[] = [];
   public activeVariantPreview = new Map<string, string | null>();
   public verificationTargets: VerificationTarget[] = [];
@@ -187,22 +195,24 @@ export class OverlayStateManager {
         this.notify();
       },
       onProposeVariants: (incoming) => {
-        const idx = this.variantSets.findIndex((s) => s.id === incoming.id);
+        const idx = this._variantSets.findIndex((s) => s.id === incoming.id);
         if (idx !== -1) {
-          this.variantSets[idx] = incoming;
+          this._variantSets[idx] = incoming;
         } else {
-          this.variantSets.push(incoming);
+          this._variantSets.push(incoming);
         }
+        this.reconcileVariantOpenState();
         this.notify();
       },
       onSupersedeVariants: (incoming) => {
-        const idx = this.variantSets.findIndex((s) => s.id === incoming.id);
+        const idx = this._variantSets.findIndex((s) => s.id === incoming.id);
         if (idx !== -1) {
-          this.variantSets[idx] = incoming;
+          this._variantSets[idx] = incoming;
         }
         if (this.activeVariantPreview.has(incoming.id)) {
           this.previewVariant(incoming.id, null);
         }
+        this.reconcileVariantOpenState();
         this.notify();
       },
       onSyncThreads: (threads) => this.handleSyncThreads(threads),
@@ -602,6 +612,40 @@ export class OverlayStateManager {
     this.notify();
   }
 
+  private reconcileVariantOpenState(): void {
+    const active = this._variantSets.filter(
+      (s) => s.status === 'pending' || s.status === 'decided'
+    );
+    if (this.openVariantSetId && !active.some((s) => s.id === this.openVariantSetId)) {
+      this.openVariantSetId = null;
+    }
+  }
+
+  public openVariantSet(setId: string): void {
+    const set = this._variantSets.find(
+      (s) => s.id === setId && (s.status === 'pending' || s.status === 'decided')
+    );
+    if (!set) return;
+    this.openVariantSetId = setId;
+    this.openPinThreadId = null;
+    this.notify({ skipSync: true });
+  }
+
+  public closeVariantSet(setId?: string): void {
+    if (setId && this.openVariantSetId !== setId) return;
+    if (this.openVariantSetId === null) return;
+    this.openVariantSetId = null;
+    this.notify({ skipSync: true });
+  }
+
+  public toggleVariantSet(setId: string): void {
+    if (this.openVariantSetId === setId) {
+      this.closeVariantSet(setId);
+    } else {
+      this.openVariantSet(setId);
+    }
+  }
+
   public previewVariant(setId: string, variantId: string | null): void {
     this.variantManager.previewVariant(setId, variantId);
   }
@@ -611,15 +655,18 @@ export class OverlayStateManager {
   }
 
   public revertVariantDecision(setId: string): void {
+    this.openVariantSetId = setId;
     this.variantManager.revertVariantDecision(setId);
   }
 
   public deleteVariantDecision(setId: string): void {
     this.variantManager.deleteVariantDecision(setId);
+    this.reconcileVariantOpenState();
   }
 
   public dismissVariantSet(setId: string): void {
     this.variantManager.dismissVariantSet(setId);
+    this.reconcileVariantOpenState();
   }
 
   public triggerVerificationHalo(targets: VerificationTarget[], durationMs: number = 6000): void {
@@ -814,6 +861,7 @@ export class OverlayStateManager {
       latestCursor: 0,
     };
     this.variantSets = [];
+    this.openVariantSetId = null;
     this.variantDecisions = [];
     this.activeVariantPreview.clear();
     this.verificationTargets = [];
@@ -1445,6 +1493,7 @@ export class OverlayStateManager {
     this.activeVariantPreview.clear();
     this.variantDecisions = [];
     this.variantSets = [];
+    this.openVariantSetId = null;
 
     this.mutations = [];
     this.annotations = this.annotations.filter((a) => hasAgentReply(a));

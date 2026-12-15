@@ -207,6 +207,7 @@ export const LIQUID_GLASS_BASE_CSS = `
 .ve-root.ve-glass-liquid .ve-variant-switcher-bar,
 .ve-root.ve-glass-liquid .ve-pin-tooltip:not(.ve-pin-tooltip--thread),
 .ve-root.ve-glass-liquid .ve-voice-pin-tooltip,
+.ve-root.ve-glass-liquid .ve-variant-pin-tooltip,
 .ve-root.ve-glass-liquid .ve-update-popover {
   background: transparent;
   border-color: transparent;
@@ -305,12 +306,14 @@ export const LIQUID_GLASS_BASE_CSS = `
 }
 
 .ve-root.ve-glass-liquid .ve-pin,
-.ve-root.ve-glass-liquid .ve-voice-pin {
+.ve-root.ve-glass-liquid .ve-voice-pin,
+.ve-root.ve-glass-liquid .ve-variant-pin {
   animation: veLiquidPinDrop 0.22s var(--ve-ease-liquid);
 }
 
 .ve-root.ve-glass-liquid .ve-pin-tooltip,
 .ve-root.ve-glass-liquid .ve-voice-pin-tooltip,
+.ve-root.ve-glass-liquid .ve-variant-pin-tooltip,
 .ve-root.ve-glass-liquid .ve-update-popover {
   animation: veLiquidTooltipBloom 0.18s var(--ve-ease-liquid);
 }
@@ -445,7 +448,10 @@ export const LIQUID_GLASS_BASE_CSS = `
 .ve-root.ve-glass-liquid .ve-update-popover-actions,
 .ve-root.ve-glass-liquid .ve-voice-pin > svg,
 .ve-root.ve-glass-liquid .ve-voice-pin > span:not(.ve-glass-surface):not(.ve-glass-bevel),
-.ve-root.ve-glass-liquid .ve-voice-pin-tooltip > span:not(.ve-glass-surface):not(.ve-glass-bevel) {
+.ve-root.ve-glass-liquid .ve-voice-pin-tooltip > span:not(.ve-glass-surface):not(.ve-glass-bevel),
+.ve-root.ve-glass-liquid .ve-variant-pin > svg,
+.ve-root.ve-glass-liquid .ve-variant-pin > span:not(.ve-glass-surface):not(.ve-glass-bevel),
+.ve-root.ve-glass-liquid .ve-variant-pin-tooltip > span:not(.ve-glass-surface):not(.ve-glass-bevel) {
   position: relative;
   z-index: 2;
 }
@@ -520,6 +526,7 @@ export const LIQUID_GLASS_BASE_CSS = `
 .ve-root.ve-glass-liquid .ve-pin-tooltip:not(.ve-pin-tooltip--thread)::before,
 .ve-root.ve-glass-liquid .ve-voice-pin::before,
 .ve-root.ve-glass-liquid .ve-voice-pin-tooltip::before,
+.ve-root.ve-glass-liquid .ve-variant-pin-tooltip::before,
 .ve-root.ve-glass-liquid .ve-update-popover::before,
 .ve-root.ve-glass-liquid .ve-badge::before,
 .ve-root.ve-glass-liquid .ve-thread-msg--floating::before,
