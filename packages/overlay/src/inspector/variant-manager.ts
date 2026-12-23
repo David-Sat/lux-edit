@@ -20,6 +20,7 @@ export interface VariantOriginalSnapshot {
   className: string;
   innerHTML: string;
   textContent: string;
+  contentModified?: boolean;
 }
 
 export function applySanitizedHtml(targetEl: HTMLElement, rawHtml: string): void {
@@ -138,6 +139,7 @@ export class VariantManager {
         className: typeof el.className === 'string' ? el.className : '',
         innerHTML: el.innerHTML,
         textContent: el.textContent || '',
+        contentModified: false,
       });
     }
 
@@ -151,7 +153,10 @@ export class VariantManager {
     if (typeof el.className === 'string') {
       el.className = orig.className;
     }
-    el.innerHTML = orig.innerHTML;
+    if (orig.contentModified) {
+      el.innerHTML = orig.innerHTML;
+      orig.contentModified = false;
+    }
 
     if (variantId !== null) {
       const variant = vSet.variants.find((v) => v.id === variantId);
@@ -172,11 +177,13 @@ export class VariantManager {
         const styleRecord = el.style as unknown as Record<string, string>;
         for (const [k, v] of Object.entries(stylesMap)) {
           el.style.setProperty(k, v, 'important');
-          const camel = k.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
-          try {
-            styleRecord[camel] = v;
-          } catch {
-            // Ignore read-only style properties in constrained DOM implementations.
+          if (!k.startsWith('--')) {
+            const camel = k.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+            try {
+              styleRecord[camel] = v;
+            } catch {
+              // Ignore read-only style properties in constrained DOM implementations.
+            }
           }
         }
 
@@ -190,8 +197,10 @@ export class VariantManager {
         }
         if (variant.html !== undefined) {
           applySanitizedHtml(el, variant.html);
+          orig.contentModified = true;
         } else if (variant.text !== undefined) {
           el.textContent = variant.text;
+          orig.contentModified = true;
         }
       }
     }

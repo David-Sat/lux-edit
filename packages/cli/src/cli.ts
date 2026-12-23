@@ -11,6 +11,7 @@ declare const __PACKAGE_VERSION__: string;
 import { DEFAULT_PORT, checkForUpdates } from '@visual-edit/core';
 import { runUpdate } from './update.js';
 import { runInit, runUninstall } from './init.js';
+import { runDemoCommand } from './demo.js';
 import {
   formatHookEventExit,
   handleHookEvent,
@@ -102,6 +103,26 @@ program
       console.error('Failed to start lux server:', err instanceof Error ? err.message : String(err));
       process.exit(1);
     }
+  });
+
+program
+  .command('demo')
+  .description('Start an interactive LUX architecture sandbox in Live Mode')
+  .option('-p, --port <number>', 'Review server port', String(DEFAULT_PORT))
+  .option('-h, --host <address>', 'Bind address', '127.0.0.1')
+  .option('-r, --root <path>', 'Project root directory for .visual-edit data', process.cwd())
+  .option('-b, --base-path <prefix>', 'Path prefix if running behind a reverse proxy (e.g. /codeeditor/default/ports/4401)', process.env.LUX_BASE_PATH || '')
+  .option('--reset', 'Overwrite .visual-edit/demo/index.html with a fresh copy', false)
+  .option('--batch', 'Start in Batch Mode instead of Live Mode', false)
+  .action(async (options) => {
+    await runDemoCommand({
+      port: parseInt(options.port, 10),
+      host: options.host,
+      root: options.root,
+      basePath: options.basePath,
+      reset: Boolean(options.reset),
+      batch: Boolean(options.batch),
+    });
   });
 
 program

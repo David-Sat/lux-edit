@@ -1,6 +1,6 @@
 ---
 name: lux
-description: In-browser visual review, live/batch UI editing, visual screenshot verification, and component variant exploration with lux for local projects, dev servers (localhost/127.0.0.1), and static HTML files where code changes will be applied directly to the user's codebase. Use when the user wants to visually edit or review their own app, or runs /lux. Do NOT use for external third-party websites or online articles (use /lux-web instead).
+description: In-browser visual review, live/batch UI editing, visual screenshot verification, component variant exploration, and interactive /lux demo with lux for local projects, dev servers (localhost/127.0.0.1), and static HTML files where code changes will be applied directly to the user's codebase. Use when the user wants to visually edit or review their own app, or runs /lux or /lux demo. Do NOT use for external third-party websites or online articles (use /lux-web instead).
 ---
 
 # lux — Local Visual Review & UI Editing
@@ -16,6 +16,7 @@ description: In-browser visual review, live/batch UI editing, visual screenshot 
 
 ## Starting & Waiting
 - **Start (if none running):** Launch `lux <dev-url-or-file> --port 4320` in the background (pick another free port if busy; pass `--live` for Live Mode) and share `http://127.0.0.1:<port>`.
+- **Interactive demo (`/lux demo`):** Read `references/demo.md` and follow the guided two-act walkthrough.
 - **Wait for follow-ups:**
   - **Claude Code / Codex:** Lifecycle hooks wake automatically—end your turn. (If the browser shows no agent listening, call `lux_get_pending_review` once to bind the session.)
   - **Antigravity:** If no waiter is running, launch `npx lux-edit hook wait` (`WaitMsBeforeAsync: 500`, `IsDaemon: false`) and end your turn.

@@ -448,6 +448,151 @@ describe('VariantSwitcher overflow handling & helpers', () => {
       expect(mountEl.querySelector('.ve-variant-pin-tooltip')).toBeNull();
     });
 
+    it('focuses the active option button on pin click so ArrowRight immediately previews the next variant', async () => {
+      const target = document.createElement('button');
+      target.id = 'arrow-focus-target';
+      mockRect(target, { left: 160, top: 240, width: 150, height: 40 });
+      document.body.appendChild(target);
+
+      const variantSet: ElementVariantSet = {
+        id: 'vset_arrow_focus',
+        targetSelector: '#arrow-focus-target',
+        label: 'Focus Test',
+        createdAt: Date.now(),
+        status: 'pending',
+        variants: [
+          { id: 'va1', name: 'Obsidian Ink', rationale: 'Deep dark ink', styles: { backgroundColor: '#151619' } },
+          { id: 'va2', name: 'Vermilion Stamp', rationale: 'Warm print red', styles: { backgroundColor: '#e0523a' } },
+        ],
+      };
+
+      state.variantSets = [variantSet];
+      mountEl = document.createElement('div');
+      document.body.appendChild(mountEl);
+
+      await act(() => {
+        render(h(VariantSwitcher, {}), mountEl!);
+      });
+
+      const pin = mountEl.querySelector('.ve-variant-pin') as HTMLButtonElement | null;
+      expect(pin).not.toBeNull();
+
+      await act(() => {
+        pin!.click();
+      });
+
+      const firstOption = mountEl.querySelector('.ve-variant-option-btn.is-selected') as HTMLButtonElement | null;
+      expect(firstOption).not.toBeNull();
+      expect(document.activeElement).toBe(firstOption);
+
+      await act(() => {
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true })
+        );
+      });
+
+      expect(state.activeVariantPreview.get('vset_arrow_focus')).toBe('va1');
+    });
+
+    it('preserves child DOM nodes and listeners across style-only variant previews, while restoring innerHTML for html/text variants', () => {
+      const container = document.createElement('section');
+      container.id = 'preserve-dom-container';
+      const childBtn = document.createElement('button');
+      childBtn.id = 'child-action-btn';
+      childBtn.textContent = 'Original Child';
+      const onChildClick = vi.fn();
+      childBtn.addEventListener('click', onChildClick);
+      container.appendChild(childBtn);
+      document.body.appendChild(container);
+
+      const variantSet: ElementVariantSet = {
+        id: 'vset_preserve_dom',
+        targetSelector: '#preserve-dom-container',
+        label: 'Paper Stock',
+        createdAt: Date.now(),
+        status: 'pending',
+        variants: [
+          {
+            id: 'v_style',
+            name: 'Blueprint Paper',
+            rationale: 'CSS custom property only',
+            styles: { '--paper': '#e6ecf2' },
+          },
+          {
+            id: 'v_html',
+            name: 'Replaced Content',
+            rationale: 'Explicit HTML override',
+            html: '<span>Replaced HTML</span>',
+          },
+          {
+            id: 'v_text',
+            name: 'Replaced Text',
+            rationale: 'Explicit text override',
+            text: 'Plain Text',
+          },
+        ],
+      };
+
+      state.variantSets = [variantSet];
+
+      // Style-only preview must preserve child node identity and click listener
+      state.previewVariant('vset_preserve_dom', 'v_style');
+      expect(container.style.getPropertyValue('--paper')).toBe('#e6ecf2');
+      expect(container.firstElementChild).toBe(childBtn);
+      childBtn.click();
+      expect(onChildClick).toHaveBeenCalledTimes(1);
+
+      // Revert from style-only preview must still preserve child node identity and listener
+      state.previewVariant('vset_preserve_dom', null);
+      expect(container.style.getPropertyValue('--paper')).toBe('');
+      expect(container.firstElementChild).toBe(childBtn);
+      childBtn.click();
+      expect(onChildClick).toHaveBeenCalledTimes(2);
+
+      // HTML override replaces content, and reverting restores original innerHTML
+      state.previewVariant('vset_preserve_dom', 'v_html');
+      expect(container.innerHTML).toBe('<span>Replaced HTML</span>');
+      state.previewVariant('vset_preserve_dom', null);
+      expect(container.querySelector('#child-action-btn')?.textContent).toBe('Original Child');
+
+      // Text override replaces content, and reverting restores original innerHTML
+      state.previewVariant('vset_preserve_dom', 'v_text');
+      expect(container.textContent).toBe('Plain Text');
+      state.previewVariant('vset_preserve_dom', null);
+      expect(container.querySelector('#child-action-btn')?.textContent).toBe('Original Child');
+    });
+
+    it('clamps non-fixed full-bleed targets touching the top edge so the variant pin stays inside the viewport', async () => {
+      const target = document.createElement('main');
+      target.id = 'full-bleed-target';
+      mockRect(target, { left: 0, top: 0, width: 1440, height: 900 });
+      document.body.appendChild(target);
+
+      state.variantSets = [
+        {
+          id: 'vset_full_bleed',
+          targetSelector: '#full-bleed-target',
+          label: 'Poster Print Edition',
+          createdAt: Date.now(),
+          status: 'pending',
+          variants: [
+            { id: 'v1', name: 'Cyanotype Proof', rationale: 'Cool blueprint stock', styles: { '--paper': '#dce7f1' } },
+          ],
+        },
+      ];
+
+      mountEl = document.createElement('div');
+      document.body.appendChild(mountEl);
+
+      await act(() => {
+        render(h(VariantSwitcher, {}), mountEl!);
+      });
+
+      const pin = mountEl.querySelector('.ve-variant-pin') as HTMLButtonElement | null;
+      expect(pin).not.toBeNull();
+      expect(pin!.style.top).toBe('22px');
+    });
+
     it('includes multi-line wrap, line-clamp, and flex shrink safeguards in OVERLAY_STYLES', () => {
       expect(OVERLAY_STYLES).toMatch(/\.ve-variant-options-row\s*\{[^}]*flex-wrap:\s*wrap/);
       expect(OVERLAY_STYLES).toMatch(/\.ve-variant-options-row\s*\{[^}]*overflow-y:\s*auto/);
