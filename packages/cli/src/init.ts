@@ -6,6 +6,7 @@ import { getAntigravityHooksContent, mergeHarnessHooksConfig } from './hooks.js'
 import {
   SKILL_CONTENT,
   SKILL_WEB_CONTENT,
+  DEMO_PLAYBOOK_CONTENT,
   PLUGIN_MANIFEST,
   CLAUDE_PLUGIN_MANIFEST,
   getPackageVersion,
@@ -39,6 +40,7 @@ import {
 export {
   SKILL_CONTENT,
   SKILL_WEB_CONTENT,
+  DEMO_PLAYBOOK_CONTENT,
   PLUGIN_MANIFEST,
   CLAUDE_PLUGIN_MANIFEST,
   getPackageVersion,
@@ -280,6 +282,7 @@ export async function runInit(options: InitOptions = {}) {
   }
 
   const skillFile = path.join(cwd, 'skills', 'lux', 'SKILL.md');
+  const skillDemoFile = path.join(cwd, 'skills', 'lux', 'references', 'demo.md');
   const skillWebFile = path.join(cwd, 'skills', 'lux-web', 'SKILL.md');
   if (!dryRun) {
     const legacySkillDir = path.join(cwd, 'skills', 'lux-review');
@@ -289,6 +292,9 @@ export async function runInit(options: InitOptions = {}) {
   }
   if (writeSkillFile(skillFile, dryRun)) {
     log(`[ok] Created agent skill:    ${skillFile}`);
+  }
+  if (writeSkillFile(skillDemoFile, dryRun, DEMO_PLAYBOOK_CONTENT)) {
+    log(`[ok] Created demo playbook:  ${skillDemoFile}`);
   }
   if (writeSkillFile(skillWebFile, dryRun, SKILL_WEB_CONTENT)) {
     log(`[ok] Created agent skill:    ${skillWebFile}`);
@@ -308,9 +314,13 @@ export async function runInit(options: InitOptions = {}) {
       }
     }
     const claudeSkill = path.join(claudeDir, 'skills', 'lux', 'SKILL.md');
+    const claudeDemoFile = path.join(claudeDir, 'skills', 'lux', 'references', 'demo.md');
     const claudeWebSkill = path.join(claudeDir, 'skills', 'lux-web', 'SKILL.md');
     if (writeSkillFile(claudeSkill, dryRun)) {
       log(`[ok] Synced Claude Code:     ${claudeSkill}`);
+    }
+    if (writeSkillFile(claudeDemoFile, dryRun, DEMO_PLAYBOOK_CONTENT)) {
+      log(`[ok] Synced Claude Code:     ${claudeDemoFile}`);
     }
     if (writeSkillFile(claudeWebSkill, dryRun, SKILL_WEB_CONTENT)) {
       log(`[ok] Synced Claude Code:     ${claudeWebSkill}`);
@@ -329,10 +339,14 @@ export async function runInit(options: InitOptions = {}) {
   const agentsDir = path.join(cwd, '.agents');
   if (fs.existsSync(agentsDir)) {
     const agentsSkill = path.join(agentsDir, 'skills', 'lux', 'SKILL.md');
+    const agentsDemoFile = path.join(agentsDir, 'skills', 'lux', 'references', 'demo.md');
     const agentsWebSkill = path.join(agentsDir, 'skills', 'lux-web', 'SKILL.md');
     const agentsHooks = path.join(agentsDir, 'hooks.json');
     if (writeSkillFile(agentsSkill, dryRun)) {
       log(`[ok] Synced .agents skill:   ${agentsSkill}`);
+    }
+    if (writeSkillFile(agentsDemoFile, dryRun, DEMO_PLAYBOOK_CONTENT)) {
+      log(`[ok] Synced .agents demo:    ${agentsDemoFile}`);
     }
     if (writeSkillFile(agentsWebSkill, dryRun, SKILL_WEB_CONTENT)) {
       log(`[ok] Synced .agents skill:   ${agentsWebSkill}`);
@@ -437,9 +451,13 @@ export async function runUninstall(options: UninstallOptions = {}) {
   }
 
   const skillFile = path.join(cwd, 'skills', 'lux', 'SKILL.md');
+  const skillDemoFile = path.join(cwd, 'skills', 'lux', 'references', 'demo.md');
   const skillWebFile = path.join(cwd, 'skills', 'lux-web', 'SKILL.md');
   const legacySkillFile = path.join(cwd, 'skills', 'lux-review', 'SKILL.md');
 
+  if (removeSkillFile(skillDemoFile, dryRun)) {
+    log(`[ok] Removed demo playbook:    ${skillDemoFile}`);
+  }
   if (removeSkillFile(skillFile, dryRun)) {
     log(`[ok] Removed workspace skill:    ${skillFile}`);
   }
@@ -452,6 +470,7 @@ export async function runUninstall(options: UninstallOptions = {}) {
 
   const agentsDir = path.join(cwd, '.agents');
   if (fs.existsSync(agentsDir)) {
+    removeSkillFile(path.join(agentsDir, 'skills', 'lux', 'references', 'demo.md'), dryRun);
     removeSkillFile(path.join(agentsDir, 'skills', 'lux', 'SKILL.md'), dryRun);
     removeSkillFile(path.join(agentsDir, 'skills', 'lux-web', 'SKILL.md'), dryRun);
     const agentsHooks = path.join(agentsDir, 'hooks.json');

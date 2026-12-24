@@ -24,6 +24,7 @@ import {
   CLAUDE_PLUGIN_MANIFEST,
   SKILL_CONTENT,
   SKILL_WEB_CONTENT,
+  DEMO_PLAYBOOK_CONTENT,
 } from '../init.js';
 
 describe('lux init and multi-agent configuration', () => {
@@ -100,6 +101,7 @@ describe('lux init and multi-agent configuration', () => {
       expect(fs.existsSync(path.join(pluginDir, 'hooks.json'))).toBe(true);
       expect(fs.existsSync(path.join(pluginDir, 'mcp_config.json'))).toBe(true);
       expect(fs.existsSync(path.join(pluginDir, 'skills', 'lux', 'SKILL.md'))).toBe(true);
+      expect(fs.existsSync(path.join(pluginDir, 'skills', 'lux', 'references', 'demo.md'))).toBe(true);
       expect(fs.existsSync(path.join(pluginDir, 'skills', 'lux-web', 'SKILL.md'))).toBe(true);
 
       const manifest = JSON.parse(fs.readFileSync(path.join(pluginDir, 'plugin.json'), 'utf-8'));
@@ -112,6 +114,10 @@ describe('lux init and multi-agent configuration', () => {
       expect(skill).toContain('name: lux');
       expect(skill).toContain('lux_wait_for_feedback');
       expect(skill).toContain('LUX VISUAL REVIEW INTERRUPTION');
+
+      const demoPlaybook = fs.readFileSync(path.join(pluginDir, 'skills', 'lux', 'references', 'demo.md'), 'utf-8');
+      expect(demoPlaybook).toBe(DEMO_PLAYBOOK_CONTENT);
+      expect(demoPlaybook).toContain('lux demo');
 
       const skillWeb = fs.readFileSync(path.join(pluginDir, 'skills', 'lux-web', 'SKILL.md'), 'utf-8');
       expect(skillWeb).toContain('name: lux-web');
@@ -322,6 +328,7 @@ describe('lux init and multi-agent configuration', () => {
       expect(fs.existsSync(paths.antigravityPlugin)).toBe(false);
       expect(fs.existsSync(paths.claudeCodeSkill)).toBe(false);
       expect(fs.existsSync(paths.claudeCodeWebSkill)).toBe(false);
+      expect(fs.existsSync(path.join(path.dirname(paths.claudeCodeSkill), 'references', 'demo.md'))).toBe(false);
       const claudeMcpAfter = JSON.parse(fs.readFileSync(paths.claudeCodeMcp, 'utf-8'));
       expect(claudeMcpAfter.mcpServers.lux).toBeUndefined();
       expect(uninstallLogs.some((l) => l.includes('Removed Antigravity plugin'))).toBe(true);
@@ -357,9 +364,10 @@ describe('lux init and multi-agent configuration', () => {
       });
 
       const paths = getAgentConfigPaths(fakeHome);
-      // Both skills created
+      // Both skills and demo reference created
       expect(fs.existsSync(paths.claudeCodeSkill)).toBe(true);
       expect(fs.existsSync(paths.claudeCodeWebSkill)).toBe(true);
+      expect(fs.existsSync(path.join(path.dirname(paths.claudeCodeSkill), 'references', 'demo.md'))).toBe(true);
       expect(fs.readFileSync(paths.claudeCodeSkill, 'utf-8')).toContain('name: lux');
       expect(fs.readFileSync(paths.claudeCodeWebSkill, 'utf-8')).toContain('name: lux-web');
 
@@ -386,6 +394,7 @@ describe('lux init and multi-agent configuration', () => {
 
       expect(fs.existsSync(paths.claudeCodeSkill)).toBe(false);
       expect(fs.existsSync(paths.claudeCodeWebSkill)).toBe(false);
+      expect(fs.existsSync(path.join(path.dirname(paths.claudeCodeSkill), 'references', 'demo.md'))).toBe(false);
       const claudeJsonAfter = JSON.parse(fs.readFileSync(claudeJsonPath, 'utf-8'));
       expect(claudeJsonAfter.mcpServers.custom).toBeDefined();
       expect(claudeJsonAfter.mcpServers.lux).toBeUndefined();
@@ -455,6 +464,7 @@ describe('lux init and multi-agent configuration', () => {
       expect(fs.existsSync(path.join(fakeWorkspace, 'mcp.json'))).toBe(true);
       expect(fs.existsSync(path.join(fakeWorkspace, '.mcp.json'))).toBe(true);
       expect(fs.existsSync(path.join(fakeWorkspace, 'skills', 'lux', 'SKILL.md'))).toBe(true);
+      expect(fs.existsSync(path.join(fakeWorkspace, 'skills', 'lux', 'references', 'demo.md'))).toBe(true);
       expect(fs.existsSync(path.join(fakeWorkspace, 'skills', 'lux-web', 'SKILL.md'))).toBe(true);
 
       await runUninstall({
@@ -468,6 +478,7 @@ describe('lux init and multi-agent configuration', () => {
       expect(fs.existsSync(path.join(fakeWorkspace, 'plugin.json'))).toBe(false);
       expect(fs.existsSync(path.join(fakeWorkspace, 'mcp_config.json'))).toBe(false);
       expect(fs.existsSync(path.join(fakeWorkspace, 'skills', 'lux', 'SKILL.md'))).toBe(false);
+      expect(fs.existsSync(path.join(fakeWorkspace, 'skills', 'lux', 'references', 'demo.md'))).toBe(false);
       expect(fs.existsSync(path.join(fakeWorkspace, 'skills', 'lux-web', 'SKILL.md'))).toBe(false);
     });
 
@@ -501,6 +512,7 @@ describe('lux init and multi-agent configuration', () => {
 
       // Verify .agents skills were created
       expect(fs.existsSync(path.join(agentsDir, 'skills', 'lux', 'SKILL.md'))).toBe(true);
+      expect(fs.existsSync(path.join(agentsDir, 'skills', 'lux', 'references', 'demo.md'))).toBe(true);
       expect(fs.existsSync(path.join(agentsDir, 'skills', 'lux-web', 'SKILL.md'))).toBe(true);
 
       // 3. Uninstall and verify custom server is still intact
@@ -515,6 +527,7 @@ describe('lux init and multi-agent configuration', () => {
       expect(parsedAfter.mcpServers.supabase).toEqual({ command: 'npx', args: ['-y', 'supabase-mcp'] });
       expect(parsedAfter.mcpServers.lux).toBeUndefined();
       expect(fs.existsSync(path.join(agentsDir, 'skills', 'lux', 'SKILL.md'))).toBe(false);
+      expect(fs.existsSync(path.join(agentsDir, 'skills', 'lux', 'references', 'demo.md'))).toBe(false);
     });
 
     it('configures lux-edit@latest when autoUpdate is true', async () => {
@@ -565,10 +578,11 @@ describe('lux init and multi-agent configuration', () => {
 
       expect(claude.skillsStrategy).toBe('flat');
       const skills = claude.skillsPaths!('/Users/testuser', 'darwin');
-      expect(skills.length).toBe(2);
+      expect(skills.length).toBe(3);
       expect(skills.map((s) => s.path)).toEqual([
         '/Users/testuser/.claude/skills/lux/SKILL.md',
         '/Users/testuser/.claude/skills/lux-web/SKILL.md',
+        '/Users/testuser/.claude/skills/lux/references/demo.md',
       ]);
 
       const legacyClean = claude.cleanLegacyPaths!('/Users/testuser', 'darwin');
@@ -656,11 +670,13 @@ describe('lux init and multi-agent configuration', () => {
   });
 
   describe('Manifest Version Consistency & Drift Gate', () => {
-    it('keeps repository skills/lux/SKILL.md and skills/lux-web/SKILL.md identical to init-templates.ts', () => {
+    it('keeps repository skills/lux/SKILL.md, skills/lux/references/demo.md, and skills/lux-web/SKILL.md identical to init-templates.ts', () => {
       const rootDir = path.resolve(__dirname, '../../../../');
       const repoSkill = fs.readFileSync(path.join(rootDir, 'skills', 'lux', 'SKILL.md'), 'utf-8');
+      const repoDemo = fs.readFileSync(path.join(rootDir, 'skills', 'lux', 'references', 'demo.md'), 'utf-8');
       const repoSkillWeb = fs.readFileSync(path.join(rootDir, 'skills', 'lux-web', 'SKILL.md'), 'utf-8');
       expect(repoSkill).toBe(SKILL_CONTENT);
+      expect(repoDemo).toBe(DEMO_PLAYBOOK_CONTENT);
       expect(repoSkillWeb).toBe(SKILL_WEB_CONTENT);
     });
 

@@ -52,6 +52,7 @@ export function VariantSwitcher() {
   const [dragPositions, setDragPositions] = useState<Record<string, { left: number; top: number }>>({});
   const [measuredSizes, setMeasuredSizes] = useState<Record<string, { width: number; height: number }>>({});
   const barRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const prevOpenSetIdRef = useRef<string | null>(null);
   const dragRef = useRef<{
     setId: string;
     startX: number;
@@ -154,6 +155,19 @@ export function VariantSwitcher() {
     });
   }, [setsLayoutKey, tick, setsToRender]);
 
+  // Move focus into the switcher when opened so Left/Right arrows & Enter work immediately
+  useEffect(() => {
+    const openId = state.openVariantSetId;
+    const prevId = prevOpenSetIdRef.current;
+    prevOpenSetIdRef.current = openId;
+    if (!openId || openId === prevId || state.commentTargetElement) return;
+    const barEl = barRefs.current[openId];
+    if (!barEl) return;
+    const selectedBtn = barEl.querySelector('.ve-variant-option-btn.is-selected') as HTMLElement | null;
+    const target = selectedBtn || barEl;
+    target.focus({ preventScroll: true });
+  }, [state.openVariantSetId, state.commentTargetElement]);
+
   // Keyboard navigation: use Alt + Left/Right arrows or focus switcher to switch options, Enter to Pick & Apply
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -251,9 +265,11 @@ export function VariantSwitcher() {
         const pinAlignRight = viewportRect.left + viewportRect.width >= 120;
         const pinLeft = pinAlignRight ? boundsRect.left + boundsRect.width - 8 : boundsRect.left + 8;
         const pinTop =
-          boundsFixed && viewportRect.top < 20
+          boundsFixed && viewportRect.top < 22
             ? boundsRect.top + boundsRect.height
-            : boundsRect.top;
+            : boundsRect.top < 22
+              ? 22
+              : boundsRect.top;
         const pinLabel =
           set.status === 'decided'
             ? 'Applied'
