@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/David-Sat/lux-edit/compare/lux-edit-v0.22.0...lux-edit-v0.23.0) (2026-12-24)
+
+
+### Features
+
+* **cli,overlay,skills:** add interactive /lux demo mode and Swiss poster template ([#104](https://github.com/David-Sat/lux-edit/issues/104)) ([2cb044e](https://github.com/David-Sat/lux-edit/commit/2cb044ee6c3a53c9f7ce63255f45418ce7fc2a86))
+
 ## [0.22.0](https://github.com/David-Sat/lux-edit/compare/lux-edit-v0.21.0...lux-edit-v0.22.0) (2026-12-15)
 
 
